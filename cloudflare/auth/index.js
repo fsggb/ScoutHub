@@ -6,8 +6,15 @@
 import { authRoute } from "../src/auth.js";
 import { cors } from "../src/commun.js";
 
-export default {
+const gestionnaire = {
   async fetch(req, env) {
+    // Filet : une exception non prévue renvoie une réponse JSON avec les en-têtes CORS (sinon le navigateur affiche « serveur injoignable »).
+    try { return await gestionnaire.traiter(req, env); } catch (e) {
+      const o = req.headers.get("Origin") || "";
+      return new Response(JSON.stringify({ type: "error", ok: false, error: { message: "Erreur du serveur : " + String(e && e.message || e).slice(0, 200) } }), { status: 500, headers: { ...cors(env, o), "content-type": "application/json", "cache-control": "no-store" } });
+    }
+  },
+  async traiter(req, env) {
     const origine = req.headers.get("Origin") || "", entetes = cors(env, origine), url = new URL(req.url);
     const json = (status, o) => new Response(JSON.stringify(o), { status, headers: { ...entetes, "content-type": "application/json", "cache-control": "no-store" } });
     const erreur = (status, message) => json(status, { type: "error", error: { message } });
@@ -20,3 +27,4 @@ export default {
     return erreur(404, "Adresse inconnue.");
   }
 };
+export default gestionnaire;

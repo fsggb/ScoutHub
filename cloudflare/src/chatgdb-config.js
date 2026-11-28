@@ -23,7 +23,11 @@ export async function chatgdbConfig(req, env, url, json, erreur) {
   if (!env.RELAIS_SECRET) return erreur(503, "ChatGDB n'est pas configuré (relais).");
   const admin = qui.r === "admin";
   if (url.pathname === "/chatgdb/credits") {
-    return json(200, { ok: true, chat: true, raison: "", voix: false, modeles: Object.keys(MODELES).filter(id => admin || !/opus/.test(id)).map(id => ({ id, nom: NOMS[id] || id })), role: qui.r, email: qui.e, admin, rapide: true, credits: await etatCredits(env, qui) });
+    // Simulation (administrateur seulement) : les crédits affichés sont ceux de la personne simulée, pas « illimité ».
+    let vu = qui, vuAdmin = admin;
+    const comme = typeof r.comme === "string" ? r.comme.trim().toLowerCase() : "";
+    if (comme && admin && comme !== qui.e) { try { vu = await quiEstCe(env, null, comme); vuAdmin = vu.r === "admin"; } catch { /* simulation impossible : on garde l'administrateur */ } }
+    return json(200, { ok: true, chat: true, raison: "", voix: false, modeles: Object.keys(MODELES).filter(id => vuAdmin || !/opus/.test(id)).map(id => ({ id, nom: NOMS[id] || id })), role: vu.r, email: vu.e, admin: vuAdmin, rapide: true, credits: await etatCredits(env, vu) });
   }
   // /chatgdb/rapide : paramètres de la conversation
   const modele = MODELES[r.modele] && (admin || !/opus/.test(r.modele)) ? r.modele : MODELE_DEFAUT, approfondie = r.profondeur === "approfondie";

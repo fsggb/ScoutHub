@@ -17,7 +17,7 @@
   const cacheUser = u => { try { if (simule()) { u ? sessionStorage.setItem(SIM_USER, JSON.stringify(u)) : sessionStorage.removeItem(SIM_USER); return; } u ? localStorage.setItem(USER_KEY, JSON.stringify(u)) : localStorage.removeItem(USER_KEY); } catch {} };
   // Lectures qui acceptent « comme » (le serveur le refuse à tout autre que l'administrateur, et ne l'accepte jamais sur une écriture).
   const LEGACY_APPS_SCRIPT = new Set(["google", "codeDemander", "codeVerifier", "me", "logout", "adminList", "adminSetRole", "adminDelete"]);   // actions d'identité que l'ancien serveur sait faire
-  const LECTURES_COMME = new Set(["outils", "entrees", "menu", "rubrique"]);
+  const LECTURES_COMME = new Set(["outils", "entrees", "menu", "rubrique", "credits"]);
   // « adherent » remplace l'ancien « membre » (même rôle de base, nouveau nom) ; les comptes encore enregistrés sous
   // l'ancien nom sont traités comme « adherent » ci-dessous (normRole), indépendamment de la mise à jour du serveur.
   const ROLE_LABELS = { adherent: "Adhérent", parent: "Parent", chef_unite: "Chef d’unité", chef_groupe: "Chef de groupe", equipe_nationale: "Équipe nationale", admin: "Administrateur" };
@@ -319,14 +319,16 @@
       const p = Hub._pop(ancre, "pop-apps"); if (!p) return;
       const el = (t, props = {}, ...k) => { const n = Object.assign(document.createElement(t), props); n.append(...k); return n; };
       let apps = []; try { apps = (window.Portail && Portail.model ? Portail.model.apps : (JSON.parse(localStorage.getItem("scouthub.portail.vue") || "null") || {}).m.apps) || []; } catch {}
-      const visibles = apps.filter(a => !a.masque && a.url && !(typeof Hub.masquePerso === "function" && Hub.masquePerso(a.id))).slice(0, 12);
+      const ok = a => !a.masque && a.url && !(typeof Hub.masquePerso === "function" && Hub.masquePerso(a.id));
+      const fede = apps.filter(a => ok(a) && a.fede).slice(0, 12), bureau = ["word", "excel", "powerpoint", "acrobat"].map(n => apps.find(a => ok(a) && String(a.id) === n)).filter(Boolean);
       const tuile = (nom, href, img, externe) => { const a = el("a", { className: "pop-tuile", href }); if (externe) { a.target = "_blank"; a.rel = "noopener"; } const i = el("img", { alt: "", loading: "lazy" }); i.src = img; i.onerror = () => { i.src = "assets/fsggb.png"; }; a.append(i, el("span", { textContent: nom })); return a; };
-      p.append(el("h3", { className: "pop-titre", textContent: "Applications de la fédération" }));
-      const g1 = el("div", { className: "pop-grille" }); visibles.forEach(a => g1.append(tuile(a.nom, a.url, /^(assets|https:|\/img\/)/.test(a.icone || "") ? a.icone : "assets/fsggb.png", !a.local))); p.append(g1);
+      const rubrique = (titre, liste) => { if (!liste.length) return; p.append(el("h3", { className: "pop-titre", textContent: titre })); const g = el("div", { className: "pop-grille" }); liste.forEach(x => g.append(x)); p.append(g); };
+      const dApp = a => tuile(a.nom, a.url, /^(assets|https:|\/img\/)/.test(a.icone || "") ? a.icone : "assets/fsggb.png", !a.local);
+      rubrique("Applications de la fédération", fede.map(dApp));
       p.append(el("a", { className: "pop-tous", href: "outils.html", textContent: "Tous les outils →" }));
-      p.append(el("h3", { className: "pop-titre", textContent: "Google Workspace" }));
-      const G = [["Gmail", "https://mail.google.com/", "https://www.gstatic.com/images/branding/product/2x/gmail_2020q4_48dp.png"], ["Drive", "https://drive.google.com/", "https://www.gstatic.com/images/branding/product/2x/drive_2020q4_48dp.png"], ["Agenda", "https://calendar.google.com/", "https://www.gstatic.com/images/branding/product/2x/calendar_2020q4_48dp.png"], ["Docs", "https://docs.google.com/document/", "https://www.gstatic.com/images/branding/product/2x/docs_2020q4_48dp.png"], ["Sheets", "https://docs.google.com/spreadsheets/", "https://www.gstatic.com/images/branding/product/2x/sheets_2020q4_48dp.png"], ["Meet", "https://meet.google.com/", "https://www.gstatic.com/images/branding/product/2x/meet_2020q4_48dp.png"]];
-      const g2 = el("div", { className: "pop-grille" }); G.forEach(([n, h, i]) => g2.append(tuile(n, h, i, true))); p.append(g2);
+      rubrique("Bureautique", bureau.map(dApp));
+      const G = [["Gmail", "https://mail.google.com/", "https://www.gstatic.com/images/branding/product/2x/gmail_2020q4_48dp.png"], ["Drive", "https://drive.google.com/", "https://www.gstatic.com/images/branding/product/2x/drive_2020q4_48dp.png"], ["Agenda", "https://calendar.google.com/", "https://www.gstatic.com/images/branding/product/2x/calendar_2020q4_48dp.png"]];
+      rubrique("Google Workspace", G.map(([n, h, i]) => tuile(n, h, i, true)));
     },
 
     // Bandeau permanent pendant une simulation : on sait toujours qui on est « censé » être, et on peut en sortir d'un clic.

@@ -39,7 +39,7 @@
     // Plein cadre : ni titre ni boutons (le fil d'Ariane et les flèches de retour suffisent) ; une animation tourne pendant le chargement.
     const page = el("section", { id: "ex-page", className: "ex-page" }), charge = el("div", { className: "ex-chargement", role: "status", ariaLabel: "Chargement du document" }, el("div", { className: "ex-spin" }));
     const cadre = el("iframe", { src, title: titre || "Document", allow: "autoplay; fullscreen; encrypted-media", allowFullscreen: true });
-    cadre.addEventListener("load", () => charge.remove());
+    cadre.addEventListener("load", () => { charge.remove(); try { const t = (cadre.contentDocument && cadre.contentDocument.body && cadre.contentDocument.body.innerText) || ""; if (/^\s*\{"type":"error"/.test(t)) page.append(el("div", { className: "ex-erreur" }, el("div", {}, el("h2", { textContent: "Ce document n’est pas disponible" }), el("p", { textContent: "Le fichier n’a pas été trouvé (il a peut-être été déplacé dans le Drive). Signalez-le à l’administrateur." })))); } catch { /* document d'un autre site : rien à vérifier */ } });
     page.append(charge, cadre); main.append(page);
     let ferme = false;
     const retour = () => { if (ferme) return; ferme = true; removeEventListener("popstate", surRetour); removeEventListener("keydown", cle); page.remove(); main.querySelectorAll("[data-ex-cache]").forEach(n => { n.hidden = false; delete n.dataset.exCache; }); if (ctx && ctx.fil) ctx.fil(); };
@@ -84,7 +84,34 @@
   function icone(it) { return /youtu/i.test(it.lien || it.video || "") ? "▶" : /\.pdf|fichier|Revues_Files/i.test(it.fichier || it.lien || "") ? "PDF" : it.lien ? "↗" : "📖"; }
   function rendre(items, ctx) {
     const mode = (() => { try { return localStorage.getItem("scouthub.docs.mode") || "icones"; } catch { return "icones"; } })();
-    const recherche = !!(ctx.recherche && ctx.recherche()), chemin = recherche ? [] : (ctx.chemin || []), d = chemin.length, edition = Hub.edition();
+    const recherche = !!(ctx.recherche && ctx.recherche()), edition = Hub.edition();
+    // Une carte (document, vidéo, fiche) : ouvre le lecteur, ou la fenêtre de modification en mode édition.
+    const carteDe = (it, plat) => {
+      const ouvrable = !!(it.lien || it.fichier || it.video);
+      const src = it.mini || vignetteYoutube(it.video || it.lien) || it.miniature || "";
+      const cadre = el("div", { className: "ex-mini" }); if (src) { const im = el("img", { alt: "", loading: "lazy", decoding: "async" }); im.onerror = () => { im.remove(); cadre.textContent = icone(it); }; im.src = src; cadre.append(im); } else cadre.textContent = icone(it);
+      const sous = (recherche || plat) && it.chemin && it.chemin.length && recherche ? it.chemin.join(" › ") : it.sous;
+      const carte = el("div", { className: "ex-item" + (ouvrable ? " ouvrable" : ""), tabIndex: 0, role: "button" }, cadre,
+        el("div", { className: "ex-texte" }, el("strong", { textContent: sansMarques(it.titre) }), ...(sous ? [el("small", { className: "muted", textContent: sous })] : []), ...(it.desc ? [riche(el("div", { className: "ex-resume" }), it.desc)] : [])));
+      const agir = () => { if (ctx.verrou && Date.now() < ctx.verrou) return; if (edition) dialogueEdition(it, ctx, ctx.rafraichir); else if (it.fichier && intranet()) ouvrir("/fichier/" + it.fichier.split("/").map(encodeURIComponent).join("/"), it.titre, ctx); else if (it.video || it.lien) ouvrir(it.video || it.lien, it.titre, ctx); else fiche(it); };
+      carte.onclick = agir; carte.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); agir(); } };
+      if (edition) carte.title = "Cliquer pour modifier"; return carte;
+    };
+    // Rubriques sur une même page (bibliographie, tutos) : pas de dossiers ; les textes s'affichent quand on ouvre la rubrique.
+    if (ctx.sections) {
+      const zone = el("div", { className: "ex ex-sections" }), groupes = new Map();
+      items.forEach(it => { const k = (it.chemin || []).join(" › ") || "Autres"; if (!groupes.has(k)) groupes.set(k, []); groupes.get(k).push(it); });
+      for (const [g, its] of groupes) {
+        zone.append(el("h2", { textContent: g }));
+        if (ctx.accordeon) its.forEach(it => {
+          const d = el("details", { className: "ex-biblio" }), s = el("summary", {}, el("strong", { textContent: sansMarques(it.titre) }), ...(it.sous ? [el("small", { textContent: it.sous })] : []));
+          if (edition) s.append(el("button", { type: "button", className: "ghost small", textContent: "✎ Modifier", onclick: ev => { ev.preventDefault(); ev.stopPropagation(); dialogueEdition(it, ctx, ctx.rafraichir); } }));
+          d.append(s, riche(el("div", { className: "ex-corps" }), it.desc || "Pas de description.")); zone.append(d);
+        }); else zone.append(el("div", { className: mode === "liste" ? "ex-liste" : "ex-grille" }, ...its.map(it => carteDe(it, true))));
+      }
+      if (!items.length) zone.append(el("p", { className: "rb-refus", textContent: "Aucun élément." })); return zone;
+    }
+    const chemin = recherche ? [] : (ctx.chemin || []), d = chemin.length;
     const dansLeDossier = recherche ? items : items.filter(it => chemin.every((c, i) => (it.chemin || [])[i] === c));
     const dossiers = new Map(), fichiers = [], contenu = new Map();
     dansLeDossier.forEach(it => { const ch = it.chemin || []; if (!recherche && ch.length > d) { const k = ch[d]; dossiers.set(k, (dossiers.get(k) || 0) + 1); if (!contenu.has(k)) contenu.set(k, []); contenu.get(k).push(it); } else fichiers.push(it); });
@@ -102,21 +129,7 @@
       });
       zone.append(g);
     }
-    if (fichiers.length) {
-      const liste = el("div", { className: mode === "liste" ? "ex-liste" : "ex-grille" });
-      fichiers.forEach(it => {
-        const ouvrable = !!(it.lien || it.fichier || it.video);
-        const src = it.mini || vignetteYoutube(it.video || it.lien) || it.miniature || "";
-        const cadre = el("div", { className: "ex-mini" }); if (src) { const im = el("img", { alt: "", loading: "lazy", decoding: "async" }); im.onerror = () => { im.remove(); cadre.textContent = icone(it); }; im.src = src; cadre.append(im); } else cadre.textContent = icone(it);
-        const sous = recherche && it.chemin && it.chemin.length ? it.chemin.join(" › ") : it.sous;
-        const carte = el("div", { className: "ex-item" + (ouvrable ? " ouvrable" : ""), tabIndex: 0, role: "button" }, cadre,
-          el("div", { className: "ex-texte" }, el("strong", { textContent: sansMarques(it.titre) }), ...(sous ? [el("small", { className: "muted", textContent: sous })] : []), ...(it.desc ? [riche(el("div", { className: "ex-resume" }), it.desc)] : [])));
-        const agir = () => { if (ctx.verrou && Date.now() < ctx.verrou) return; if (edition) dialogueEdition(it, ctx, ctx.rafraichir); else if (it.fichier && intranet()) ouvrir("/fichier/" + it.fichier.split("/").map(encodeURIComponent).join("/"), it.titre, ctx); else if (it.video || it.lien) ouvrir(it.video || it.lien, it.titre, ctx); else fiche(it); };
-        carte.onclick = agir; carte.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); agir(); } };
-        if (edition) carte.title = "Cliquer pour modifier"; liste.append(carte);
-      });
-      zone.append(liste);
-    }
+    if (fichiers.length) zone.append(el("div", { className: mode === "liste" ? "ex-liste" : "ex-grille" }, ...fichiers.map(it => carteDe(it))));
     if (!dossiers.size && !fichiers.length) zone.append(el("p", { className: "rb-refus", textContent: "Ce dossier est vide." }));
     return zone;
   }
