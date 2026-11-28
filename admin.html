@@ -9,11 +9,12 @@
   <link rel="icon" type="image/png" href="assets/fsggb.png">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="hub.css">
+  <link rel="stylesheet" href="registre.css">
 </head>
 <body>
   <header class="topbar" id="bar"></header>
   <main class="shell" id="main" hidden>
-    <h1>Administration</h1><p class="muted">Comptes, affichage du portail et données de la fédération · <a href="https://fsggb.github.io/ChatGDB/laboratoire.html">Laboratoire ChatGDB</a></p>
+    <h1>Administration</h1><p class="muted">Comptes, affichage du portail et données de la fédération</p>
     <div class="atabs" role="tablist"><button type="button" role="tab" id="tb-comptes" aria-selected="false" hidden>Comptes</button><button type="button" role="tab" id="tb-acces" aria-selected="false">Accès de la fédération</button><button type="button" role="tab" id="tb-donnees" aria-selected="false">Données</button><button type="button" role="tab" id="tb-simulation" aria-selected="false" hidden>Simulation</button><button type="button" role="tab" id="tb-textes" aria-selected="false">Historique</button></div>
     <div id="tab-comptes" hidden>
     <div class="home-head">
@@ -33,13 +34,21 @@
     </div>
 
     <div id="tab-acces" hidden>
-      <div class="home-head"><div><h2>Accès de la fédération</h2><p class="muted">Tous les comptes connus : chefs de la feuille « Groupes et unités », assistants, comptes ouverts. Cliquez sur une ligne pour voir tout ce à quoi la personne a droit.</p></div>
-        <div class="pt-actions"><input id="ac-filtre" class="search" type="search" placeholder="Rechercher une adresse, un groupe…" aria-label="Rechercher un compte"></div></div>
-      <div id="ac-stats" class="ac-stats" aria-label="Statistiques"></div>
-      <div class="ac-filtres"><select id="ac-role" aria-label="Filtrer par profil"><option value="">Tous les profils</option></select><select id="ac-groupe" aria-label="Filtrer par groupe"><option value="">Tous les groupes</option></select><label class="ac-case"><input id="ac-regrouper" type="checkbox"> Regrouper par groupe</label></div>
+      <div class="ac-stats" id="ac-stats" aria-label="Statistiques"></div>
       <p id="ac-etat" class="status" role="status"></p>
-      <div class="table-wrap"><table class="users"><thead><tr><th data-tri="email" tabindex="0">Adresse</th><th data-tri="role" tabindex="0">Profil</th><th data-tri="groupe" tabindex="0">Groupe</th><th data-tri="unite" tabindex="0">Unité</th><th data-tri="origine" tabindex="0">Origine</th></tr></thead><tbody id="ac-body"></tbody></table></div>
-      <dialog id="ac-fiche" class="entree-dlg"><div id="ac-fiche-corps"></div><div class="dlg-actions"><button type="button" class="ghost" id="ac-fermer">Fermer</button></div></dialog>
+      <div class="rg-corps" id="ac-corps">
+        <aside class="rg-lateral" aria-label="Filtres">
+          <div class="rg-lat-tete"><strong>Filtrer</strong><button type="button" class="rg-fx-eff" id="ac-effacer" hidden>Tout effacer</button></div>
+          <div id="ac-facettes"></div>
+          <label class="ac-case"><input id="ac-regrouper" type="checkbox"> Regrouper par groupe</label>
+        </aside>
+        <div class="rg-poignee" aria-hidden="true"></div>
+        <section class="rg-liste" aria-label="Comptes">
+          <div class="rg-outils"><input id="ac-filtre" class="rg-recherche" type="search" placeholder="Chercher une adresse, un nom, un groupe…" aria-label="Chercher un compte" autocomplete="off"><span id="ac-compte" class="rg-compte" role="status"></span></div>
+          <div class="rg-table-wrap"><table class="rg-table" id="ac-table"><thead><tr><th data-tri="email" tabindex="0">Adresse</th><th data-tri="role" tabindex="0">Profil</th><th data-tri="groupe" tabindex="0">Groupe</th><th data-tri="unite" tabindex="0">Unité</th><th data-tri="origine" tabindex="0">Origine</th></tr></thead><tbody id="ac-body"></tbody></table></div>
+        </section>
+        <aside class="rg-detail" id="ac-detail" hidden aria-label="Fiche"></aside>
+      </div>
     </div>
     <div id="tab-donnees" hidden>
       <div class="home-head"><div><h2>Données des inscriptions</h2><p class="muted">Copie chiffrée du classeur de la fédération. Les inscriptions se consultent dans l’onglet <a href="inscriptions.html">Inscriptions</a> (vous y voyez tout, ou ce que verrait une adresse de votre choix). Ici : l’état de la synchronisation, rien de personnel.</p></div>
