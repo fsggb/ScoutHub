@@ -87,7 +87,7 @@
     // (cloudflare/src/auth.js), qui remplace ces actions de l'ancien backend Apps Script (voir MIGRATION.md). Tout le
     // reste (portail, ChatGDB, boutique…) continue d'appeler Apps Script via SCOUTHUB_API, inchangé ci-dessous.
     IDENTITE: { google: "/auth/google", codeDemander: "/auth/code/demander", codeVerifier: "/auth/code/verifier",
-      me: "/auth/me", logout: "/auth/logout", echange: "/auth/echange/emettre", profil: "/auth/profil", rubrique: "/auth/rubrique", outilsDisposer: "/auth/outils/disposer", outils: "/auth/outils", groupes: "/auth/admin/groupes", entrees: "/auth/entrees", entreeEcrire: "/auth/entree/ecrire", entreeSupprimer: "/auth/entree/supprimer", textes: "/auth/textes", journal: "/auth/journal", prefs: "/auth/prefs", prefEcrire: "/auth/prefs/ecrire", adminComptes: "/auth/admin/comptes", adminCompte: "/auth/admin/compte", assistants: "/auth/assistants", assistantAjouter: "/auth/assistants/ajouter", assistantRetirer: "/auth/assistants/retirer", portailLire: "/auth/portail/lire", outilModifier: "/auth/outil/modifier", texteEcrire: "/auth/textes/ecrire", menu: "/auth/menu", adminList: "/auth/admin/list", adminSetRole: "/auth/admin/role", adminDelete: "/auth/admin/delete" },
+      me: "/auth/me", logout: "/auth/logout", echange: "/auth/echange/emettre", profil: "/auth/profil", rubrique: "/auth/rubrique", outilsDisposer: "/auth/outils/disposer", outils: "/auth/outils", groupes: "/auth/admin/groupes", entrees: "/auth/entrees", entreeEcrire: "/auth/entree/ecrire", entreeSupprimer: "/auth/entree/supprimer", textes: "/auth/textes", cellule: "/auth/cellule", journal: "/auth/journal", prefs: "/auth/prefs", prefEcrire: "/auth/prefs/ecrire", adminComptes: "/auth/admin/comptes", adminCompte: "/auth/admin/compte", assistants: "/auth/assistants", assistantAjouter: "/auth/assistants/ajouter", assistantRetirer: "/auth/assistants/retirer", portailLire: "/auth/portail/lire", outilModifier: "/auth/outil/modifier", texteEcrire: "/auth/textes/ecrire", menu: "/auth/menu", adminList: "/auth/admin/list", adminSetRole: "/auth/admin/role", adminDelete: "/auth/admin/delete" },
 
     async call(action, data = {}) {
       if (simule()) {
@@ -191,7 +191,7 @@
       bar.textContent = "";
       if (!user) {
         bar.append(Object.assign(document.createElement("img"), { className: "tb-logo", src: "assets/fsggb.png", alt: "FSGGB" }),
-          Object.assign(document.createElement("div"), { className: "tb-titre", textContent: "ScoutHub" }));
+          Object.assign(document.createElement("div"), { className: "tb-titre", textContent: "Intranet" }));
         const q = new URLSearchParams(location.search);
         if (!(Hub.here() === "index.html" && (q.has("connexion") || q.has("next")))) {
           const sp = document.createElement("span"); sp.className = "tb-spacer"; bar.append(sp);
@@ -370,7 +370,7 @@
     },
     filParDefaut(actif) {
       const NOMS = { accueil: "Accueil", documentation: "Documentation", inscriptions: "Inscriptions", outils: "Outils", compte: "Mon compte", chatgdb: "ChatGDB", partage: "Partage aux assistants", administration: "Administration", aide: "Aide" };
-      const nom = NOMS[actif] || document.title.replace(/\s*·.*$/, "") || "ScoutHub";
+      const nom = NOMS[actif] || document.title.replace(/\s*·.*$/, "") || "Intranet";
       return actif === "accueil" ? [{ label: "Accueil" }] : [{ label: "Accueil", href: ROOT.href + "index.html" }, { label: nom }];
     },
 
@@ -438,7 +438,7 @@
     tabs(user) {
       const t = Hub.TABS.slice();
       if (user && ["chef_unite", "chef_groupe", "equipe_nationale", "admin"].includes(Hub.normRole(user.role)) && !Hub.simule()) t.push(["partage", "Partage", "partage.html"]);
-      if (user && ["chef_unite", "chef_groupe", "equipe_nationale", "admin"].includes(Hub.normRole(user.role)) && !Hub.simule()) t.push(["chatgdb", "ChatGDB", "chatgdb.html"]);
+      if (user && ["chef_unite", "chef_groupe", "equipe_nationale", "admin"].includes(Hub.normRole(user.role)) && !Hub.simule()) t.push(["chatgdb", "ChatGDB", "/ChatGDB/"]);
       return t;
     },
     TABS: [["accueil", "Accueil", "index.html"], ["documentation", "Documentation", "documentation.html"], ["inscriptions", "Inscriptions", "inscriptions.html"], ["outils", "Outils", "outils.html"]],
@@ -479,7 +479,7 @@
   // Les textes modifiés sont rangés sur le serveur (« texte d'origine » → « texte affiché ») et appliqués à tout le monde.
   (function textesModifiables() {
     if (!window.SCOUTHUB_AUTH_API) return;      // version GitHub seule : pas de serveur pour les ranger
-    const CLE = "scouthub.textes", IGNORE = "script,style,input,textarea,select,svg,code,pre,[data-app],[data-titre],.tb-search,.rg-liste,#hello,#bar,.fil,.rail,.bottom-tabs,nav,table,#apps-barre,.ctx-menu,dialog,[data-donnee]";   // seulement les textes du contenu des pages
+    const CLE = "scouthub.textes", IGNORE = "script,style,input,textarea,select,svg,code,pre,[data-app],[data-titre],.tb-search,.rg-liste,#hello,.ex-item,#bar,.fil,.rail,.bottom-tabs,nav,table,#apps-barre,.ctx-menu,dialog,[data-donnee]";   // seulement les textes du contenu des pages
     let map = {}; try { map = JSON.parse(localStorage.getItem(CLE) || "{}") || {}; } catch {}
     // Seuls les textes qui viennent des feuilles du classeur (boutons de l\u2019accueil, rubriques des menus, contenu de Documentation) se modifient.
     const ZONES = "#cartes,#home,#rb-contenu,#rb-h1";
@@ -527,17 +527,14 @@
     function activer() {
       if (document.body.classList.contains("edition-textes")) return;
       document.body.classList.add("edition-textes");
-      // Un lien suivi d'un double-clic : le premier clic est retenu un instant (annulé si c'est un double-clic d'édition).
+      // Mode édition : un simple clic sur un texte de ces zones le modifie (un lien ne s'ouvre pas) ; plus besoin de double-clic.
       document.addEventListener("click", ev => {
-        const a = ev.target.closest && ev.target.closest("a[href]"); if (!a || !estAdmin() || a.closest("[data-app]") || a.isContentEditable || ev.detail > 1) return;
-        const leaf = ev.target.closest("*"); if (!leaf || !feuille(leaf)) return;
-        ev.preventDefault(); clearTimeout(attente);
-        attente = setTimeout(() => { if (a.target === "_blank") window.open(a.href, "_blank", "noopener"); else location.href = a.href; }, 280);
-      }, true);
-      document.addEventListener("dblclick", ev => {
-        if (!estAdmin()) return; clearTimeout(attente);
-        const el = ev.target.closest && ev.target.closest("*"); if (!el || !feuille(el)) return;
-        ev.preventDefault(); ev.stopPropagation(); editer(el);
+        if (!estAdmin() || ev.target.closest(".tb-pop,.ctx-menu,dialog,[contenteditable]")) return;
+        const cible = ev.target.closest && ev.target.closest("*"); if (!cible || !cible.closest(ZONES)) return;
+        const a = cible.closest("a[href]");
+        const leaf = feuille(cible) ? cible : (a ? [...a.querySelectorAll("*")].find(feuille) : null);
+        if (leaf) { ev.preventDefault(); ev.stopPropagation(); editer(leaf); }
+        else if (a && !a.closest("[data-app]")) { ev.preventDefault(); ev.stopPropagation(); }   // lien sans texte modifiable : on ne le suit pas en mode édition
       }, true);
     }
     const attacher = () => { appliquer(); charger(); new MutationObserver(planifier).observe(document.body, { childList: true, subtree: true, characterData: true }); setInterval(() => { if (estAdmin()) activer(); }, 1500); };

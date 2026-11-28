@@ -51,6 +51,7 @@
       if (a.crop) { badge = document.createElement("span"); badge.className = "app-badge crop"; badge.style.backgroundImage = `url("${icon}")`; }
       else { badge = document.createElement("img"); badge.className = "app-badge"; badge.alt = ""; badge.decoding = "async"; badge.loading = "eager"; badge.src = icon; badge.onerror = () => { if (icon !== "assets/fsggb.png") badge.src = "assets/fsggb.png"; }; }
     }
+    if (a.fede) { const b = document.createElement("span"); b.className = "badge-fede"; b.title = "Application de la fédération"; b.innerHTML = '<img src="assets/fsggb.png" alt="">FSGGB'; link.append(b); }   // même style que la pastille « administrateur »
     const text = document.createElement("span");
     const strong = Object.assign(document.createElement("strong"), { textContent: a.nom });
     const small = Object.assign(document.createElement("small"), { textContent: a.desc });

@@ -499,7 +499,7 @@ export async function authRoute(req, env, url, json, erreur) {
           const titreSec = String(l[5] || "").trim(), secId = titreSec ? slug(titreSec) : "";
           const rel = !/^https?:\/\//i.test(String(l[3]).trim()) && lien(String(l[3]).trim()) === String(l[3]).trim();
           return { cle, nom: (d && d.nom) || String(l[0]).trim(), desc: (d && d.description) || l[1] || "", lien: lien(String(l[3]).trim()), image: String(l[2] || "").trim().slice(0, 300),
-            masque: oui(l[7]), featured: /featured/.test(opts), crop: /crop/.test(opts), local: rel,
+            masque: oui(l[7]), featured: /featured/.test(opts), crop: /crop/.test(opts), fede: /fede/.test(opts), local: rel,
             section: (d && d.section) || secId, sectionTitre: titreSec, ordre: d && d.ordre !== null && d.ordre !== undefined ? d.ordre : (parseInt(l[6], 10) || 0) };
         });
       const layout = { sections: [], apps: [] };
@@ -657,11 +657,12 @@ export async function authRoute(req, env, url, json, erreur) {
       const brut = await lireFeuille(env, "", "'" + def.feuille + "'!" + def.plage);
       let portee = null; if (def.portee && p.role !== "admin" && rang < ROLES.indexOf("equipe_nationale")) { portee = await porteeDonnees(env, email); if (portee.acces === "aucun") throw new Erreur("Cette rubrique ne vous est pas destinée.", 403); }
       const sortie = def.sortie || def.cols;
+      const numero = new Map(brut.map((l, i) => [l, i + 2]));   // numéro de ligne dans la feuille (pour la modification par l'administrateur)
       const lignes = brut.filter(l => l.some(c => String(c || "").trim())).filter(l => !def.filtre || def.filtre(l, rang)).filter(l => {
         if (!portee || portee.acces === "tout") return true;
         const g = slug(l[0]), u = slug(l[1]);   // « Lieux de camp » : Groupe, Unité en colonnes A et B
         return g === portee.gk && (portee.acces === "groupe" || u === portee.uk);
-      }).map(l => { const o = {}; def.cols.forEach((c, i) => { if (sortie.includes(c)) o[c] = String(l[i] === undefined ? "" : l[i]).trim().slice(0, 4000); }); if (o.lien !== undefined) o.lien = lienHttps(o.lien); if (o.video !== undefined) o.video = lienHttps(o.video); return o; });
+      }).map(l => { const o = {}; def.cols.forEach((c, i) => { if (sortie.includes(c)) o[c] = String(l[i] === undefined ? "" : l[i]).trim().slice(0, 4000); }); if (p.role === "admin" && !r.comme) o._n = numero.get(l); if (o.lien !== undefined) o.lien = lienHttps(o.lien); if (o.video !== undefined) o.video = lienHttps(o.video); return o; });
       for (const o of lignes) {   // jetons de miniature (1re page) pour les revues et les documents du Drive
         if (r.rubrique === "Revues" && /^Revues_Files_\/[^/]+$/i.test(o.fichier || "")) o.mini = await signerMini(env, "p:" + o.fichier);
         else if (r.rubrique === "Administratif" && idDrive(o.lien)) o.mini = await signerMini(env, "i:" + idDrive(o.lien));
@@ -755,6 +756,23 @@ export async function authRoute(req, env, url, json, erreur) {
       const cle = String(r.cle || ""), valeur = String(r.valeur === undefined ? "" : r.valeur).slice(0, 500);
       if (!/^[a-z0-9_.-]{1,60}$/.test(cle)) throw new Erreur("Préférence inconnue.");
       await env.DB.prepare("INSERT INTO prefs (email, cle, valeur, maj) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(email, cle) DO UPDATE SET valeur = excluded.valeur, maj = excluded.maj").bind(email, cle, valeur, Date.now()).run();
+      return json(200, { ok: true });
+    }
+    // Modification d'une cellule d'une rubrique (Documentation, Bibliographie, Revues, Tutos, Agenda) par l'administrateur, directement dans la feuille.
+    // Sécurité : colonne connue, ligne vérifiée (la valeur actuelle doit être celle que la personne a vue), annulable (journal + ancienne valeur).
+    if (url.pathname === "/auth/cellule") {
+      const r = await req.json().catch(() => ({}));
+      const email = await requireAdmin(env, r.token), def = RUBRIQUES[String(r.rubrique || "")];
+      if (!def || r.rubrique === "Lieux de camp") throw new Erreur("Rubrique non modifiable.");
+      const n = parseInt(r.n, 10), ci = def.cols.indexOf(String(r.colonne || ""));
+      if (!(n >= 2 && n <= 3000) || ci < 0) throw new Erreur("Cellule inconnue.");
+      const lettre = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[ci], valeur = String(r.valeur === undefined ? "" : r.valeur).slice(0, 4000);
+      const plage = "'" + def.feuille + "'!" + lettre + n;
+      const actuel = String(((await lireFeuilleBrut(env, "", plage))[0] || [])[0] || "").trim();
+      if (r.ancien !== undefined && actuel !== String(r.ancien).trim()) throw new Erreur("La feuille a changé depuis l'affichage : rechargez la page.", 409);
+      try { await ecrireFeuille(env, [{ range: plage, values: [[valeur]] }], ["'" + def.feuille + "'!" + def.plage]); }
+      catch (e) { if (e instanceof Erreur && e.message === "LECTURE_SEULE") throw new Erreur("Le serveur n'a pas le droit d'écrire dans la feuille : elle doit être partagée avec lui en « Éditeur »."); throw e; }
+      await journaliserAction(env, email, "cellule", { rubrique: r.rubrique, ligne: n, colonne: r.colonne, avant: actuel.slice(0, 80), apres: valeur.slice(0, 80) });
       return json(200, { ok: true });
     }
     if (url.pathname === "/auth/journal") {
