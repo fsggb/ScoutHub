@@ -499,7 +499,7 @@ export async function authRoute(req, env, url, json, erreur) {
           const titreSec = String(l[5] || "").trim(), secId = titreSec ? slug(titreSec) : "";
           const rel = !/^https?:\/\//i.test(String(l[3]).trim()) && lien(String(l[3]).trim()) === String(l[3]).trim();
           return { cle, nom: (d && d.nom) || String(l[0]).trim(), desc: (d && d.description) || l[1] || "", lien: lien(String(l[3]).trim()), image: String(l[2] || "").trim().slice(0, 300),
-            masque: oui(l[7]), featured: /featured/.test(opts), crop: /crop/.test(opts), fede: /fede/.test(opts), local: rel,
+            masque: oui(l[7]), featured: /featured/.test(opts), crop: /crop/.test(opts), fede: /fede/.test(opts), defaut: /defaut/.test(opts), local: rel,
             section: (d && d.section) || secId, sectionTitre: titreSec, ordre: d && d.ordre !== null && d.ordre !== undefined ? d.ordre : (parseInt(l[6], 10) || 0) };
         });
       const layout = { sections: [], apps: [] };
@@ -656,9 +656,13 @@ export async function authRoute(req, env, url, json, erreur) {
       if (!p.membre || rang < ROLES.indexOf(def.min)) throw new Erreur("Cette rubrique ne vous est pas destinée.", 403);
       const brut = await lireFeuille(env, "", "'" + def.feuille + "'!" + def.plage);
       let portee = null; if (def.portee && p.role !== "admin" && rang < ROLES.indexOf("equipe_nationale")) { portee = await porteeDonnees(env, email); if (portee.acces === "aucun") throw new Erreur("Cette rubrique ne vous est pas destinée.", 403); }
+      // Branches : un chef d'unité ne voit que les documents de sa branche (jaune : meute, clairière ; verte : troupe, compagnie ; rouge : clan, feu) et ceux de « Toutes ».
+      let branche = "";
+      if (def.cols.includes("branches") && rang < ROLES.indexOf("chef_groupe")) { const pp = await porteeDonnees(env, email), un = slug(pp.unite || ""); branche = /meute|clairiere|louveteau|louvette/.test(un) ? "jaune" : /troupe|compagnie|scout|guide/.test(un) ? "verte" : /clan|feu|routier/.test(un) ? "rouge" : ""; }
+      const iBr = def.cols.indexOf("branches");
       const sortie = def.sortie || def.cols;
       const numero = new Map(brut.map((l, i) => [l, i + 2]));   // numéro de ligne dans la feuille (pour la modification par l'administrateur)
-      const lignes = brut.filter(l => l.some(c => String(c || "").trim())).filter(l => !def.filtre || def.filtre(l, rang)).filter(l => {
+      const lignes = brut.filter(l => l.some(c => String(c || "").trim())).filter(l => !def.filtre || def.filtre(l, rang)).filter(l => { if (!branche || iBr < 0) return true; const b = slug(l[iBr] || ""); return !b || b === "toutes" || b.includes(branche); }).filter(l => {
         if (!portee || portee.acces === "tout") return true;
         const g = slug(l[0]), u = slug(l[1]);   // « Lieux de camp » : Groupe, Unité en colonnes A et B
         return g === portee.gk && (portee.acces === "groupe" || u === portee.uk);
@@ -712,6 +716,35 @@ export async function authRoute(req, env, url, json, erreur) {
       return json(200, { ok: true });
     }
     // Administration : tous les comptes de la fédération (feuille + comptes ouverts) et, pour chacun, ce à quoi il a droit.
+    // Vue « Accès de la fédération » : exactement la feuille « Groupes et unités » (une ligne = une personne, avec ses adresses officielle et personnelle),
+    // rangée par groupe puis unité ; les accès partagés apparaissent sous la personne qui les a donnés ; les comptes hors feuille (administrateurs…) à part.
+    if (url.pathname === "/auth/admin/arbre") {
+      const r = await req.json().catch(() => ({})); await requireAdmin(env, r.token);
+      const brut = await lireFeuilleBrut(env, "", "'Groupes et unités'!A1:L3000"), ent = (brut[0] || []).map(x => String(x || "").trim());
+      const ix = n => ent.indexOf(n), iG = ix("Groupe"), iU = ix("Unité"), iM = ix("Mail"), iP = ix("Mail perso"), iA = ix("Mail (l ancien)"), iN = ix("Nom"), iPr = ix("Prénom");
+      const users = new Map((await env.DB.prepare("SELECT email, role, name, google, created FROM users").all()).results.map(u => [u.email, u]));
+      let ass = []; try { ass = await lignesAssistants(env); } catch {}
+      const mailOk = m => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m) ? m : "";
+      const groupes = new Map(), dansFeuille = new Set(), parMail = new Map();
+      for (let i = 1; i < brut.length; i++) {
+        const l = brut[i] || [], g = String(l[iG] || "").trim(), u = String(l[iU] || "").trim();
+        const mails = [[iM, "officielle"], [iP, "personnelle"], [iA, "ancienne"]].map(([k, t]) => [k >= 0 ? mailOk(String(l[k] || "").trim().toLowerCase()) : "", t]).filter(x => x[0]);
+        if (!g || !u || !mails.length) continue;
+        const chefGroupe = /:\s*groupe$/i.test(u), roleFeuille = chefGroupe ? "chef_groupe" : "chef_unite";
+        const personne = { nom: [iPr >= 0 ? l[iPr] : "", iN >= 0 ? l[iN] : ""].map(x => String(x || "").trim()).filter(Boolean).join(" "), role: roleFeuille, mails: mails.map(([a, t]) => ({ a, t, connu: users.has(a) })), partages: [] };
+        for (const m of mails) { dansFeuille.add(m[0]); parMail.set(m[0], personne); const us = users.get(m[0]); if (us && ROLES.indexOf(normRole(us.role)) > ROLES.indexOf(personne.role)) personne.role = normRole(us.role); }
+        if (!groupes.has(g)) groupes.set(g, new Map()); const gu = groupes.get(g); if (!gu.has(u)) gu.set(u, []); gu.get(u).push(personne);
+      }
+      const hors = new Map();
+      for (const x of ass) {
+        if (x.expire && x.expire < Date.now()) continue;
+        const parent = parMail.get(x.par), part = { a: x.mail, nom: (x.prenom + " " + x.nom).trim(), expire: x.expire, connu: users.has(x.mail) };
+        if (parent) parent.partages.push(part); else hors.set(x.mail, { nom: part.nom, role: x.role || "chef_unite", mails: [{ a: x.mail, t: "partagée par " + (x.par || "?"), connu: part.connu }], partages: [] });
+      }
+      for (const [e, u] of users) if (!dansFeuille.has(e) && !hors.has(e) && ROLES.indexOf(normRole(u.role)) > 0 && !ass.some(x => x.mail === e)) hors.set(e, { nom: u.name || "", role: normRole(u.role), mails: [{ a: e, t: "compte", connu: true }], partages: [] });
+      const sortie = [...groupes].sort((a, b) => a[0].localeCompare(b[0], "fr")).map(([g, us]) => ({ nom: g, unites: [...us].sort((a, b) => /:\s*groupe$/i.test(b[0]) - /:\s*groupe$/i.test(a[0]) || a[0].localeCompare(b[0], "fr")).map(([u, ps]) => ({ nom: u, personnes: ps.sort((a, b) => ROLES.indexOf(b.role) - ROLES.indexOf(a.role) || a.nom.localeCompare(b.nom, "fr")) })) }));
+      return json(200, { ok: true, groupes: sortie, hors: [...hors.values()].sort((a, b) => ROLES.indexOf(b.role) - ROLES.indexOf(a.role)) });
+    }
     if (url.pathname === "/auth/admin/comptes" || url.pathname === "/auth/admin/compte") {
       const r = await req.json().catch(() => ({}));
       await requireAdmin(env, r.token);
@@ -850,7 +883,8 @@ export async function authRoute(req, env, url, json, erreur) {
           const vis = VIS[slug(publique)] || l[4] || "";
           await ecrireFeuille(env, [
             { range: "Outils!A" + n + ":E" + n, values: [[nom || l[0] || "", desc, image || l[2] || "", adr || l[3] || "", vis]] },
-            { range: "Outils!H" + n, values: [[masque ? "1" : ""]] }], [PLAGE_OUTILS]);
+            { range: "Outils!H" + n, values: [[masque ? "1" : ""]] },
+            { range: "Outils!J" + n, values: [[String(l[9] || "").split(",").map(x => x.trim()).filter(x => x && x !== "defaut").concat(r.defaut ? ["defaut"] : []).join(",")]] }], [PLAGE_OUTILS]);
           await env.DB.prepare("DELETE FROM outil_modifs WHERE cle = ?1").bind(cle).run();
           return json(200, { ok: true });
         } catch (e) { if (!(e instanceof Erreur) || e.message !== "LECTURE_SEULE") throw e; }

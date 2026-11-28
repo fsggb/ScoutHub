@@ -40,19 +40,19 @@
         <aside class="rg-lateral" aria-label="Filtres">
           <div class="rg-lat-tete"><strong>Filtrer</strong><button type="button" class="rg-fx-eff" id="ac-effacer" hidden>Tout effacer</button></div>
           <div id="ac-facettes"></div>
-          <label class="ac-case"><input id="ac-regrouper" type="checkbox"> Regrouper par groupe</label>
+          
         </aside>
         <div class="rg-poignee" aria-hidden="true"></div>
         <section class="rg-liste" aria-label="Comptes">
           <div class="rg-outils"><input id="ac-filtre" class="rg-recherche" type="search" placeholder="Chercher une adresse, un nom, un groupe…" aria-label="Chercher un compte" autocomplete="off"><span id="ac-compte" class="rg-compte" role="status"></span></div>
-          <div class="rg-table-wrap"><table class="rg-table" id="ac-table"><thead><tr><th data-tri="email" tabindex="0">Adresse</th><th data-tri="role" tabindex="0">Profil</th><th data-tri="groupe" tabindex="0">Groupe</th><th data-tri="unite" tabindex="0">Unité</th><th data-tri="origine" tabindex="0">Origine</th></tr></thead><tbody id="ac-body"></tbody></table></div>
+          <div class="rg-table-wrap"><table class="rg-table" id="ac-table"><thead><tr><th>Personne</th><th>Adresses</th><th>Profil</th><th>Compte</th></tr></thead><tbody id="ac-body"></tbody></table></div>
         </section>
         <aside class="rg-detail" id="ac-detail" hidden aria-label="Fiche"></aside>
       </div>
     </div>
     <div id="tab-donnees" hidden>
       <div class="home-head"><div><h2>Données des inscriptions</h2><p class="muted">Copie chiffrée du classeur de la fédération. Les inscriptions se consultent dans l’onglet <a href="inscriptions.html">Inscriptions</a> (vous y voyez tout, ou ce que verrait une adresse de votre choix). Ici : l’état de la synchronisation, rien de personnel.</p></div>
-        <div class="pt-actions"><button class="primary" type="button" id="dn-tout">Tout synchroniser</button> <button class="ghost" type="button" id="dn-export" title="Dépose dans votre Drive un classeur Google identique aux données du serveur">Exporter vers mon Drive</button></div></div>
+        <div class="pt-actions"><button class="primary" type="button" id="dn-tout">Tout synchroniser</button> <button class="primary" type="button" id="dn-xlsx" title="Télécharge un fichier Excel identique aux données du serveur">Télécharger en Excel (.xlsx)</button> <button class="ghost" type="button" id="dn-export" title="Dépose dans votre Drive un classeur Google identique aux données du serveur">Exporter vers mon Drive</button></div></div>
       <p id="dn-etat" class="status" role="status"></p>
       <p class="muted">La <b>feuille Google</b> reste la base de données de référence ; le serveur n’en garde qu’une copie chiffrée pour aller plus vite. « Exporter vers mon Drive » crée un classeur qui reproduit exactement cette copie (mêmes onglets, mêmes numéros de ligne).</p>
       <p id="dn-export-etat" class="status" role="status"></p>

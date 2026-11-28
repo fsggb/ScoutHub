@@ -157,6 +157,15 @@
   // reprend la valeur après son premier rendu, une fois Hub.renderBar appelé dans montrer() ci-dessous).
   { const q = new URLSearchParams(location.search).get("q"); if (q) recherche = q; }
 
+  // Outils « masqués par défaut » (choix de l'administrateur) : chaque personne ne voit d'abord que les autres ; elle retrouve ceux-là dans Mon compte › Mes applications.
+  // Chaque outil n'est masqué qu'une fois (liste des défauts déjà appliqués) : ce que la personne réaffiche reste affiché.
+  function appliquerDefauts() {
+    if (!Hub.user || Hub.edition()) return;
+    let vus = []; try { vus = JSON.parse(localStorage.getItem("scouthub.defauts.vus") || "[]"); } catch {}
+    const m = Portail.current(); let change = false;
+    m.apps.filter(a => a.defaut && !vus.includes(a.id)).forEach(a => { if (!masquePerso(a.id)) toggleMasqueBase(a.id); vus.push(a.id); change = true; });
+    if (change) { try { localStorage.setItem("scouthub.defauts.vus", JSON.stringify(vus)); } catch {} }
+  }
   async function montrer() {
     Hub.renderBar(Hub.user, "Outils"); Hub.renderTabs("outils", Hub.user);
     if (recherche) Hub.setSearchValue(recherche);
@@ -167,12 +176,12 @@
     // Un seul affichage, stable : on attend la vraie disposition (au plus 1,5 s) avant de montrer la grille, puis elle apparaît d'un coup.
     const box = $("apps"); box.classList.add("en-attente");
     let signature = "";
-    const reveler = () => { renderApps(); signature = JSON.stringify(Portail.current()); box.classList.remove("en-attente"); };
+    const reveler = () => { appliquerDefauts(); renderApps(); signature = JSON.stringify(Portail.current()); box.classList.remove("en-attente"); };
     const delai = new Promise(r => setTimeout(r, 1500));
     const lecture = Portail.refresh(() => {});
     await Promise.race([lecture, delai]); reveler();
     // Si la disposition du serveur est arrivée après le délai, on la dessine dès qu'elle est là (une seule fois, sans clignotement).
-    lecture.then(() => { if (JSON.stringify(Portail.current()) !== signature) { renderApps(); signature = JSON.stringify(Portail.current()); } });
+    lecture.then(() => { if (JSON.stringify(Portail.current()) !== signature) { appliquerDefauts(); renderApps(); signature = JSON.stringify(Portail.current()); } });
     Portail.refresh(renderApps);
   }
 

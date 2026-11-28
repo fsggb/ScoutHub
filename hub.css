@@ -343,7 +343,7 @@ tr.ac-groupe-ligne td{background:#f3f3fb;font-weight:700;color:#000761;padding:8
 .ac-stats{gap:6px}.ac-stats .stat{display:inline-flex;align-items:baseline;gap:6px;min-width:0;padding:3px 10px;border:1px solid #e7e4dc;border-radius:999px;background:#fff;box-shadow:none}.ac-stats .stat b{font-size:14px}.ac-stats .stat span{font-size:12px;color:#6b6e7e}
 
 /* Étiquette « application de la fédération » : petit rond avec le logo, qui dépasse du coin de la tuile */
-.badge-fede{position:absolute;left:-9px;top:-9px;width:30px;height:30px;border-radius:50%;background:#fff;border:2px solid #000761;box-shadow:0 2px 6px #00076155;display:grid;place-items:center;font-size:0;pointer-events:none;z-index:3}
+.badge-fede{position:absolute;left:-9px;top:-9px;width:30px;height:30px;border-radius:50%;background:#fff;border:1px solid #e2e4f0;box-shadow:0 1px 4px #0007612e;display:grid;place-items:center;font-size:0;pointer-events:none;z-index:3}
 .badge-fede img{width:20px;height:20px;object-fit:contain;border-radius:50%}
 .app-tile{overflow:visible}
 /* Outils : moins de place perdue */
@@ -377,3 +377,19 @@ tr.ac-groupe-ligne td{background:#f3f3fb;font-weight:700;color:#000761;padding:8
 /* Administration : tableau plus dense */
 #tab-acces .rg-table td{padding:6px 10px;min-width:0}#tab-acces .rg-lateral{padding:8px}
 .app-tile,.app-tile.grand,.app-tile.avec-image{overflow:visible!important}
+
+.cadre-page{padding:0!important;max-width:none!important;width:100%!important}.cadre-chatgdb{width:100%;height:calc(100vh - 100px);border-radius:0;border:0}
+@media (min-width:880px){body:has(.rail) main.cadre-page{padding-left:58px!important}body:has(.rail.etendu) main.cadre-page{padding-left:240px!important}}
+.ex-dossier .ex-dos{font-size:44px;min-height:76px}.ex-chargement{position:absolute;inset:0;display:grid;place-items:center;background:#fff;z-index:2;color:#000761}
+.ex-spin{width:42px;height:42px;border:4px solid #e7e4dc;border-top-color:#000761;border-radius:50%;animation:exspin .8s linear infinite}@keyframes exspin{to{transform:rotate(360deg)}}
+.ex-page{position:relative;height:calc(100vh - 118px)}.ex-page iframe{border:0;border-radius:0}
+tr.ac-groupe-ligne td{background:linear-gradient(#fff,#e9e6f6);border-top:1px solid #cfcbe6;border-bottom:1px solid #cfcbe6;box-shadow:0 1px 0 #fff inset}
+
+/* Accès de la fédération : relief des niveaux (groupe, unité), adresses pro / perso, accès partagés */
+tr.ac-niv td{cursor:pointer;user-select:none}
+tr.ac-niv1 td{background:linear-gradient(#fff,#e4e1f4);border-top:2px solid #b9b4dc;border-bottom:1px solid #cfcbe6;font-weight:700;color:#000761;padding:9px 12px}
+tr.ac-niv2 td{background:#f6f5fb;border-bottom:1px solid #e3e1f0;color:#3a3d4a;font-weight:600;padding:6px 12px 6px 28px;border-left:4px solid #b9b4dc}
+.ac-plier{all:unset;cursor:pointer;margin-right:8px}.ac-niv .rg-cnt{margin-left:6px}
+tr.ac-personne td:first-child{padding-left:44px}.ac-mail{display:inline-block;margin:1px 6px 1px 0;padding:1px 8px;border-radius:999px;font-size:12px;background:#eef0fb;color:#000761}.ac-perso{background:#fbf1cf;color:#5b4700}.ac-autre{background:#eee;color:#555}
+tr.ac-partage td{background:#fffaf0;font-size:13px;color:#5b4700}.ac-indent{padding-left:68px!important}.ac-ok{color:#1a7f37}
+#tab-acces .rg-table tbody tr:hover td{box-shadow:inset 3px 0 0 #1a73e8}
