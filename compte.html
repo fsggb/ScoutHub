@@ -16,7 +16,8 @@
     <h1>Mon compte</h1>
     <p class="muted">Votre identité, vos applications et votre session.</p>
 
-    <section class="panel stack" aria-labelledby="id-title">
+    <div class="atabs" role="tablist" id="c-tabs"><button type="button" role="tab" data-p="profil" aria-selected="true">Profil</button><button type="button" role="tab" data-p="applis" aria-selected="false">Mes applications</button><button type="button" role="tab" data-p="session" aria-selected="false">Session</button></div>
+    <section class="panel stack" data-panneau="profil" aria-labelledby="id-title">
       <h2 id="id-title">Identité</h2>
       <div class="c-identite"><span id="c-avatar"></span><div><strong id="c-nom"></strong><small id="c-email2" class="muted"></small></div></div>
       <dl class="facts">
@@ -28,14 +29,14 @@
       </dl>
     </section>
 
-    <section class="panel stack" id="mes-applications" aria-labelledby="apps-title">
-      <h2 id="apps-title">Réglages — mes applications</h2>
+    <section class="panel stack" id="mes-applications" data-panneau="applis" aria-labelledby="apps-title" hidden>
+      <h2 id="apps-title">Mes applications</h2>
       <p class="muted">Choisissez les applications que vous voulez voir : l’icône œil sur une tuile (onglet Outils) la masque pour vous seul ; retrouvez-la ici pour la remettre. Cela ne concerne que cet appareil.</p>
       <ul class="user-list" id="c-masquees"></ul>
       <p class="muted" id="c-aucune" hidden>Aucune application masquée.</p>
     </section>
 
-    <section class="panel stack" aria-labelledby="out-title">
+    <section class="panel stack" data-panneau="session" aria-labelledby="out-title" hidden>
       <h2 id="out-title">Session</h2>
       <p class="muted">La session reste ouverte 14 jours sur cet appareil.</p>
       <div class="c-actions"><button id="changer" class="ghost" type="button">Changer de compte</button><button id="logout" class="ghost" type="button">Se déconnecter</button></div>

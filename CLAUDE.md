@@ -49,3 +49,4 @@ Les sessions cloud repartent d'un conteneur neuf : ces outils disparaissent et s
 - Un Worker par outil : l'intranet sert `/ChatGDB/*` via la liaison `CHATGDB`. Ajouter un outil = table `OUTILS` dans `cloudflare/intranet/src/index.js`
   + liaison dans `cloudflare/intranet/wrangler.jsonc` (le Worker de l'outil doit exister avant).
 - Accès chef : feuille « Groupes et unités » (synchronisation à 23 h UTC, vérification à l'arrivée, ou Administration > Données > Tout synchroniser).
+- Avant de fusionner : `node scripts/verifier-routes.mjs` (chaque adresse appelée par `common.js` doit exister dans `cloudflare/src/auth.js` : une route avait disparu lors d'une réécriture).

@@ -46,6 +46,7 @@ async function empreinte(env, texte) {   // HMAC (clé dérivée) : ne permet pa
 const slug = t => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
 async function synchroniserHabilitations(env, entetes, lignes) {
   const col = n => entetes.indexOf(n), iG = col("Groupe"), iU = col("Unité"), iM = [col("Mail"), col("Mail perso")].filter(i => i >= 0);
+  const iN = col("Nom"), iP = col("Prénom");
   if (iG < 0 || iU < 0 || !iM.length) throw new Error("Colonnes Groupe/Unité/Mail introuvables");
   const groupes = new Map(), unites = new Map(), habs = new Map(), ordre = ["chef_unite", "chef_groupe"];
   for (const { cellules: c } of lignes) {
@@ -57,7 +58,8 @@ async function synchroniserHabilitations(env, entetes, lignes) {
       // Adresse officielle OU personnelle : la connexion (Google ou code reçu par e-mail) prouve qu'elle appartient bien à la personne.
       if (!/^[^@\s+]+@[^@\s]+\.[^@\s]+$/.test(m) || m.length > 120) continue;
       const h = habs.get(m);
-      if (!h || ordre.indexOf(role) > ordre.indexOf(h.role)) habs.set(m, { role, gid, uid: chefGroupe ? null : uid, expire: null, source: "feuille" });
+      const pers = gid + "|" + slug(u) + "|" + slug(((iP >= 0 ? c[iP] : "") + " " + (iN >= 0 ? c[iN] : "")).trim() || String(c[iM[0]] || ""));   // une même personne (ligne) peut avoir une adresse officielle ET une personnelle
+      if (!h || ordre.indexOf(role) > ordre.indexOf(h.role)) habs.set(m, { role, gid, uid: chefGroupe ? null : uid, expire: null, source: "feuille", personne: pers });
     }
   }
   // Accès partagés (feuille « Partage aux assistants ») : même rôle et même portée que la personne qui partage, jusqu'à la date de fin éventuelle.
@@ -80,7 +82,7 @@ async function synchroniserHabilitations(env, entetes, lignes) {
   for (const [id, nom] of groupes) lot.push(db.prepare("INSERT INTO groupes (id, nom) VALUES (?1, ?2) ON CONFLICT(id) DO UPDATE SET nom = excluded.nom").bind(id, nom));
   for (const [id, u] of unites) lot.push(db.prepare("INSERT INTO unites (id, groupe_id, nom) VALUES (?1, ?2, ?3) ON CONFLICT(id) DO UPDATE SET groupe_id = excluded.groupe_id, nom = excluded.nom").bind(id, u.gid, u.nom));
   lot.push(db.prepare("DELETE FROM habilitations"));
-  for (const [email, h] of habs) lot.push(db.prepare("INSERT INTO habilitations (email, role, groupe_id, unite_id, maj, expire, source) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)").bind(email, h.role, h.gid || null, h.uid || null, maintenant, h.expire || null, h.source || "feuille"));
+  for (const [email, h] of habs) lot.push(db.prepare("INSERT INTO habilitations (email, role, groupe_id, unite_id, maj, expire, source, personne) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)").bind(email, h.role, h.gid || null, h.uid || null, maintenant, h.expire || null, h.source || "feuille", h.personne || null));
   await db.batch(lot);   // tout ou rien
   return habs.size;
 }
@@ -230,10 +232,27 @@ export default {
       // Le classeur est créé au nom de l'administrateur (délégation du compte de service) ; à défaut, dans le Drive du compte de service puis partagé.
       const jetonPour = async () => { try { return { jeton: await jetonGoogle(env, SCOPES, reel), proprio: true }; } catch { return { jeton: await jetonGoogle(env, SCOPES, ""), proprio: false }; } };
       if (r.etape === "creer") {
-        const { jeton, proprio } = await jetonPour(), jour = new Date().toLocaleDateString("fr-FR");
-        const f = await appel(jeton, "https://sheets.googleapis.com/v4/spreadsheets", { properties: { title: "Export ScoutHub — données du serveur du " + jour }, sheets: feuillesBase.map(x => ({ properties: { title: x.nom.slice(0, 90) } })) });
+        const jour = new Date().toLocaleDateString("fr-FR"), titre = "Export ScoutHub — données du serveur du " + jour;
+        const cible = String(r.cible || "").match(/[A-Za-z0-9_-]{25,80}/);
+        // Classeur choisi par l'administrateur (vide, partagé en « Éditeur » avec le compte de service) : on y ajoute les onglets.
+        if (cible) {
+          const jeton = await jetonGoogle(env, "https://www.googleapis.com/auth/spreadsheets", ""), id = cible[0];
+          const info = await appel(jeton, "https://sheets.googleapis.com/v4/spreadsheets/" + id + "?fields=spreadsheetUrl,sheets.properties.title", null, "GET");
+          const existants = new Set((info.sheets || []).map(x => x.properties.title));
+          const ajouts = feuillesBase.filter(x => !existants.has(x.nom.slice(0, 90))).map(x => ({ addSheet: { properties: { title: x.nom.slice(0, 90) } } }));
+          if (ajouts.length) await appel(jeton, "https://sheets.googleapis.com/v4/spreadsheets/" + id + ":batchUpdate", { requests: ajouts });
+          await journaliser(env, reel, "export", "creer", 0);
+          return json(200, { ok: true, id, url: info.spreadsheetUrl, proprietaire: "vous (classeur que vous avez choisi)", partage: "", feuilles: feuillesBase.map(x => ({ nom: x.nom, lignes: x.lignes })) });
+        }
+        // Sinon : classeur créé au nom de l'administrateur (délégation), à défaut dans le Drive du compte de service puis partagé avec lui.
+        let f, proprio = true, erreurs = [];
+        for (const sub of [reel, ""]) {
+          try { const jeton = await jetonGoogle(env, SCOPES, sub); f = await appel(jeton, "https://sheets.googleapis.com/v4/spreadsheets", { properties: { title: titre }, sheets: feuillesBase.map(x => ({ properties: { title: x.nom.slice(0, 90) } })) }); f.jeton = jeton; proprio = !!sub; break; }
+          catch (e) { erreurs.push((sub ? "à votre nom : " : "compte de service : ") + e.message); }
+        }
+        if (!f) return json(200, { ok: false, besoin_cible: true, error: { message: "Google refuse la création automatique du classeur (" + erreurs.join(" ; ") + "). Créez un classeur vide dans votre Drive, partagez-le en « Éditeur » avec le compte de service du serveur, puis collez son lien." } });
         let partage = proprio ? "" : "non";
-        if (!proprio) { try { await appel(jeton, "https://www.googleapis.com/drive/v3/files/" + f.spreadsheetId + "/permissions?sendNotificationEmail=false", { role: "writer", type: "user", emailAddress: reel }); partage = "oui"; } catch (e) { partage = "échec : " + e.message; } }
+        if (!proprio) { try { await appel(f.jeton, "https://www.googleapis.com/drive/v3/files/" + f.spreadsheetId + "/permissions?sendNotificationEmail=false", { role: "writer", type: "user", emailAddress: reel }); partage = "oui"; } catch (e) { partage = "échec : " + e.message; } }
         await journaliser(env, reel, "export", "creer", 0);
         return json(200, { ok: true, id: f.spreadsheetId, url: f.spreadsheetUrl, proprietaire: proprio ? "vous" : "compte de service (classeur partagé avec vous)", partage, feuilles: feuillesBase.map(x => ({ nom: x.nom, lignes: x.lignes })) });
       }
@@ -243,7 +262,7 @@ export default {
         const f = feuillesBase.find(x => x.nom === nom); if (!f) return erreur(404, "Feuille vide ou inconnue.");
         const entetes = JSON.parse(f.entetes || "[]");
         const { results } = await env.DB.prepare("SELECT rang, clair, secret, kid FROM lignes WHERE feuille = ?1 ORDER BY rang LIMIT ?2 OFFSET ?3").bind(nom, PAS, debut).all();
-        const { jeton } = await jetonPour();
+        let jeton; try { jeton = await jetonGoogle(env, SCOPES, reel); await appel(jeton, "https://sheets.googleapis.com/v4/spreadsheets/" + id + "?fields=spreadsheetId", null, "GET"); } catch { jeton = await jetonGoogle(env, SCOPES, ""); }
         const data = [];
         if (debut === 0) data.push({ range: "'" + nom.replace(/'/g, "''") + "'!A1", values: [entetes] });
         if (results.length) {

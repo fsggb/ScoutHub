@@ -3,7 +3,7 @@
 (() => {
   "use strict";
   const { $, store, masquePerso, toggleMasquePerso: toggleMasqueBase } = Hub;
-  const toggleMasquePerso = id => { toggleMasqueBase(id); renderApps(); };
+  const toggleMasquePerso = id => { toggleMasqueBase(id); renderApps(); Hub.enregistrerAction({ libelle: "masquer / afficher un outil", annuler: () => { toggleMasqueBase(id); renderApps(); }, refaire: () => { toggleMasqueBase(id); renderApps(); } }); };
 
   const ICONE_OEIL = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   const ICONE_OEIL_BARRE = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.9 17.9A10.9 10.9 0 0 1 12 19C5.5 19 2 12 2 12a19 19 0 0 1 4.1-5.1M9.9 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a19 19 0 0 1-2.2 3.2M1 1l22 22"/></svg>';
@@ -66,7 +66,8 @@
       link.append(hide);
     }
     // Administrateur : clic droit = menu d'actions (modifier, masquer pour tous, supprimer).
-    if (adminReel()) link.addEventListener("click", ev => { if (!ev.target.closest(".app-hide")) ev.preventDefault(); });   // mode édition : un clic n'ouvre pas l'outil
+    // Mode édition : un clic n'ouvre jamais l'outil (capturé en premier) ; il ouvre sa fenêtre de modification.
+    if (adminReel()) link.addEventListener("click", ev => { if (ev.target.closest(".app-hide,.app-edit,.oe-titre-champ")) return; ev.preventDefault(); ev.stopImmediatePropagation(); OutilsEdition.modifier(a, renderApps); }, true);
     if (adminReel()) link.addEventListener("contextmenu", ev => { ev.preventDefault(); menuOutil(ev, a); });
     return link;
   }
@@ -124,7 +125,7 @@
     const q = plat(recherche.trim()), box = $("apps"); box.textContent = "";
     const m = Portail.current(), shown = [], editable = adminReel(), rangees = [];
     m.sections.forEach(s => {
-      const items = m.apps.filter(a => a.section === s.id && !(a.nom === "ChatGDB" && Hub.user && Hub.normRole(Hub.user.role) === "admin" && !Hub.simule()) && (!a.admin || Portail.isAdmin) && (!a.masque || Portail.isAdmin) && (!a.protege || Portail.isAdmin || Hub.estFederation(Hub.user)) && (!a.role || Portail.isAdmin || Hub.can(Hub.user, a.role)) && (!masquePerso(a.id) || Portail.isAdmin || voirMasquees) && (!q || plat(a.nom + " " + a.desc + " " + s.titre).includes(q)));
+      const items = m.apps.filter(a => a.section === s.id && !(a.nom === "ChatGDB" && Hub.user && Hub.tabs(Hub.user).some(t => t[0] === "chatgdb")) && (!a.admin || Portail.isAdmin) && (!a.masque || Portail.isAdmin) && (!a.protege || Portail.isAdmin || Hub.estFederation(Hub.user)) && (!a.role || Portail.isAdmin || Hub.can(Hub.user, a.role)) && (!masquePerso(a.id) || Portail.isAdmin || voirMasquees) && (!q || plat(a.nom + " " + a.desc + " " + s.titre).includes(q)));
       if (!items.length) return;   // une section vide disparaît (l'administrateur la recrée avec « + Section »)
       shown.push(...items);
       const section = document.createElement("section"); section.className = "app-group"; section.dataset.sec = s.id;

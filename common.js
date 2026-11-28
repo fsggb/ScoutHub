@@ -87,7 +87,7 @@
     // (cloudflare/src/auth.js), qui remplace ces actions de l'ancien backend Apps Script (voir MIGRATION.md). Tout le
     // reste (portail, ChatGDB, boutique…) continue d'appeler Apps Script via SCOUTHUB_API, inchangé ci-dessous.
     IDENTITE: { google: "/auth/google", codeDemander: "/auth/code/demander", codeVerifier: "/auth/code/verifier",
-      me: "/auth/me", logout: "/auth/logout", echange: "/auth/echange/emettre", profil: "/auth/profil", rubrique: "/auth/rubrique", outilsDisposer: "/auth/outils/disposer", outils: "/auth/outils", groupes: "/auth/admin/groupes", entrees: "/auth/entrees", entreeEcrire: "/auth/entree/ecrire", entreeSupprimer: "/auth/entree/supprimer", textes: "/auth/textes", prefs: "/auth/prefs", prefEcrire: "/auth/prefs/ecrire", adminComptes: "/auth/admin/comptes", adminCompte: "/auth/admin/compte", assistants: "/auth/assistants", assistantAjouter: "/auth/assistants/ajouter", assistantRetirer: "/auth/assistants/retirer", portailLire: "/auth/portail/lire", outilModifier: "/auth/outil/modifier", texteEcrire: "/auth/textes/ecrire", menu: "/auth/menu", adminList: "/auth/admin/list", adminSetRole: "/auth/admin/role", adminDelete: "/auth/admin/delete" },
+      me: "/auth/me", logout: "/auth/logout", echange: "/auth/echange/emettre", profil: "/auth/profil", rubrique: "/auth/rubrique", outilsDisposer: "/auth/outils/disposer", outils: "/auth/outils", groupes: "/auth/admin/groupes", entrees: "/auth/entrees", entreeEcrire: "/auth/entree/ecrire", entreeSupprimer: "/auth/entree/supprimer", textes: "/auth/textes", journal: "/auth/journal", prefs: "/auth/prefs", prefEcrire: "/auth/prefs/ecrire", adminComptes: "/auth/admin/comptes", adminCompte: "/auth/admin/compte", assistants: "/auth/assistants", assistantAjouter: "/auth/assistants/ajouter", assistantRetirer: "/auth/assistants/retirer", portailLire: "/auth/portail/lire", outilModifier: "/auth/outil/modifier", texteEcrire: "/auth/textes/ecrire", menu: "/auth/menu", adminList: "/auth/admin/list", adminSetRole: "/auth/admin/role", adminDelete: "/auth/admin/delete" },
 
     async call(action, data = {}) {
       if (simule()) {
@@ -180,7 +180,6 @@
     navItems(user) {
       const items = Hub.tabs(user).map(([id, label, href]) => ({ id, label, href, icon: Hub.ICONS[id] }));
       items.push({ id: "compte", label: "Mon compte", href: "compte.html", icon: Hub.ICONS.compte });
-      items.push({ id: "reglages", label: "Réglages (mes applications)", href: "compte.html#mes-applications", icon: Hub.ICONS.reglages });
       if (user.role === "admin") items.push({ id: "administration", label: "Administration", href: "admin.html", icon: Hub.ICONS.administration });
       items.push({ id: "deconnexion", label: "Se déconnecter", onClick: () => Hub.logout(), icon: Hub.ICONS.deconnexion });
       return items;
@@ -284,6 +283,18 @@
     edition() { try { return localStorage.getItem("scouthub.edition") === "1" && !!Hub.user && Hub.normRole(Hub.user.role) === "admin" && !simule(); } catch { return false; } },
     basculerEdition() { try { localStorage.setItem("scouthub.edition", Hub.edition() ? "0" : "1"); } catch {} location.reload(); },
 
+
+    // Historique des actions annulables (Ctrl+Z / Ctrl+Y et boutons du fil d'Ariane) : chaque action enregistre comment la défaire et la refaire.
+    historique: { fait: [], defait: [] },
+    enregistrerAction(a) { Hub.historique.fait.push(a); if (Hub.historique.fait.length > 50) Hub.historique.fait.shift(); Hub.historique.defait = []; Hub.majHistorique(); },
+    async annuler() { const h = Hub.historique, a = h.fait.pop(); if (!a) return; try { await a.annuler(); h.defait.push(a); } catch (e) { h.fait.push(a); alert("Impossible d’annuler : " + e.message); } Hub.majHistorique(); },
+    async refaire() { const h = Hub.historique, a = h.defait.pop(); if (!a) return; try { await a.refaire(); h.fait.push(a); } catch (e) { h.defait.push(a); alert("Impossible de rétablir : " + e.message); } Hub.majHistorique(); },
+    majHistorique() {
+      const h = Hub.historique, u = document.getElementById("fil-annuler"), r = document.getElementById("fil-refaire");
+      if (u) { u.disabled = !h.fait.length; u.title = h.fait.length ? "Annuler : " + h.fait[h.fait.length - 1].libelle + " (Ctrl+Z)" : "Rien à annuler"; }
+      if (r) { r.disabled = !h.defait.length; r.title = h.defait.length ? "Rétablir : " + h.defait[h.defait.length - 1].libelle + " (Ctrl+Y)" : "Rien à rétablir"; }
+    },
+
     // ---- fenêtres flottantes de la barre du haut : menu du compte (façon Google) et grille des applications ----
     _fermerPop() { document.querySelectorAll(".tb-pop").forEach(n => n.remove()); },
     _pop(ancre, classe) {
@@ -301,7 +312,7 @@
       p.append(el("div", { className: "pop-tete" }, grand, el("div", {}, el("strong", { textContent: user.name || user.email.split("@")[0] }), el("small", { textContent: user.email }), el("small", { className: "pop-role", textContent: Hub.ROLE_LABELS[Hub.normRole(user.role)] || "" }))));
       const lien = (txt, href, icone) => { const a = el("a", { className: "pop-item", href }); a.innerHTML = icone; a.append(el("span", { textContent: txt })); return a; };
       const bouton = (txt, fn, icone, cls) => { const b = el("button", { type: "button", className: "pop-item " + (cls || "") }); b.innerHTML = icone; b.append(el("span", { textContent: txt })); b.onclick = () => { Hub._fermerPop(); fn(); }; return b; };
-      p.append(lien("Mon compte", "compte.html", Hub.ICONS.compte), lien("Mes applications masquées", "compte.html#mes-applications", Hub.ICONS.reglages),
+      p.append(lien("Mon compte et réglages", "compte.html", Hub.ICONS.compte),
         bouton("Changer de compte", () => Hub.logout(), Hub.ICONS.compte, ""), bouton("Se déconnecter", () => Hub.logout(), Hub.ICONS.deconnexion, "pop-danger"));
     },
     menuApplications(ancre) {
@@ -351,12 +362,14 @@
         if (!dernier) li.append(Object.assign(document.createElement("span"), { className: "fil-sep-chemin", innerHTML: I.chevron, ariaHidden: "true" }));
         chemin.append(li);
       });
-      nav.append(bouton(I.retour, "Page précédente", () => history.back()), bouton(I.avant, "Page suivante", () => history.forward(), "optionnel"), haut, bouton(I.actualiser, "Actualiser", opts.rafraichir || (() => location.reload()), "optionnel"), chemin);
+      const defaire = bouton(svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'), "Annuler (Ctrl+Z)", () => Hub.annuler(), "optionnel"), refaire = bouton(svg('<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>'), "Rétablir (Ctrl+Y)", () => Hub.refaire(), "optionnel"); defaire.id = "fil-annuler"; refaire.id = "fil-refaire";
+      nav.append(bouton(I.retour, "Page précédente", () => history.back()), bouton(I.avant, "Page suivante", () => history.forward(), "optionnel"), haut, bouton(I.actualiser, "Actualiser", opts.rafraichir || (() => location.reload()), "optionnel"), defaire, refaire, chemin);
       bar.after(nav);   // seconde ligne de l'en-tête (masquée sur téléphone)
+      Hub.majHistorique();
       Hub.placerRecherche();
     },
     filParDefaut(actif) {
-      const NOMS = { accueil: "Accueil", documentation: "Documentation", inscriptions: "Inscriptions", outils: "Outils", compte: "Mon compte", partage: "Partage aux assistants", administration: "Administration", aide: "Aide" };
+      const NOMS = { accueil: "Accueil", documentation: "Documentation", inscriptions: "Inscriptions", outils: "Outils", compte: "Mon compte", chatgdb: "ChatGDB", partage: "Partage aux assistants", administration: "Administration", aide: "Aide" };
       const nom = NOMS[actif] || document.title.replace(/\s*·.*$/, "") || "ScoutHub";
       return actif === "accueil" ? [{ label: "Accueil" }] : [{ label: "Accueil", href: ROOT.href + "index.html" }, { label: nom }];
     },
@@ -425,7 +438,7 @@
     tabs(user) {
       const t = Hub.TABS.slice();
       if (user && ["chef_unite", "chef_groupe", "equipe_nationale", "admin"].includes(Hub.normRole(user.role)) && !Hub.simule()) t.push(["partage", "Partage", "partage.html"]);
-      if (user && Hub.normRole(user.role) === "admin" && !Hub.simule()) t.push(["chatgdb", "ChatGDB", "/ChatGDB/"]);
+      if (user && ["chef_unite", "chef_groupe", "equipe_nationale", "admin"].includes(Hub.normRole(user.role)) && !Hub.simule()) t.push(["chatgdb", "ChatGDB", "chatgdb.html"]);
       return t;
     },
     TABS: [["accueil", "Accueil", "index.html"], ["documentation", "Documentation", "documentation.html"], ["inscriptions", "Inscriptions", "inscriptions.html"], ["outils", "Outils", "outils.html"]],
@@ -502,7 +515,9 @@
         if (fini) return; fini = true; el.contentEditable = "false"; el.removeAttribute("contenteditable"); el.classList.remove("texte-edite");
         const v = clean(el.textContent);
         if (!ok || v === clean(map[orig] !== undefined ? map[orig] : orig)) { el.textContent = map[orig] !== undefined ? map[orig] : orig; return; }
-        try { const rep = await Hub.call("texteEcrire", { orig, valeur: v }); if (rep.avertissement && !window._avertiTextes) { window._avertiTextes = 1; alert(rep.avertissement); } if (!v || v === orig) { delete map[orig]; el.removeAttribute("data-orig"); el.textContent = orig; } else { map[orig] = v; el.dataset.orig = orig; } try { localStorage.setItem(CLE, JSON.stringify(map)); } catch {} appliquer(); }
+        const avant = map[orig] !== undefined ? map[orig] : ""; try { const rep = await Hub.call("texteEcrire", { orig, valeur: v }); if (rep.avertissement && !window._avertiTextes) { window._avertiTextes = 1; alert(rep.avertissement); }
+          const poser = async val => { await Hub.call("texteEcrire", { orig, valeur: val }); if (!val || val === orig) delete map[orig]; else map[orig] = val; try { localStorage.setItem(CLE, JSON.stringify(map)); } catch {} document.querySelectorAll("*").forEach(n => { if (n.dataset && n.dataset.orig === orig) { n.textContent = val || orig; if (!val || val === orig) n.removeAttribute("data-orig"); } }); appliquer(); };
+          Hub.enregistrerAction({ libelle: "texte « " + orig.slice(0, 30) + " »", annuler: () => poser(avant), refaire: () => poser(v) }); if (!v || v === orig) { delete map[orig]; el.removeAttribute("data-orig"); el.textContent = orig; } else { map[orig] = v; el.dataset.orig = orig; } try { localStorage.setItem(CLE, JSON.stringify(map)); } catch {} appliquer(); }
         catch (e) { el.textContent = map[orig] !== undefined ? map[orig] : orig; alert("Texte non enregistré : " + e.message); }
       };
       el.addEventListener("blur", () => fin(true), { once: true });
@@ -528,4 +543,5 @@
     const attacher = () => { appliquer(); charger(); new MutationObserver(planifier).observe(document.body, { childList: true, subtree: true, characterData: true }); setInterval(() => { if (estAdmin()) activer(); }, 1500); };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", attacher); else attacher();
   })();
+  addEventListener("keydown", e => { if (!(e.ctrlKey || e.metaKey) || e.target.closest("input,textarea,select,[contenteditable]")) return; const k = e.key.toLowerCase(); if (k === "z" && !e.shiftKey) { e.preventDefault(); Hub.annuler(); } else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); Hub.refaire(); } });
 })();
