@@ -239,7 +239,7 @@
     // résultats propose les pages, les outils et les documents de la documentation, d'où que l'on parte.
     rechercheGlobale(champ, wrap) {
       const plat = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-      const liste = document.createElement("div"); liste.className = "rg-liste"; liste.hidden = true; liste.setAttribute("role", "listbox"); wrap.append(liste);
+      const liste = document.createElement("div"); liste.className = "rs-liste"; liste.hidden = true; liste.setAttribute("role", "listbox"); wrap.append(liste);
       let docs = null, chargeDocs = false;
       const sources = () => {
         const r = [];
@@ -257,9 +257,9 @@
         const trouves = sources().filter(x => plat(x.nom + " " + x.desc).includes(q)).slice(0, 8);
         if (!trouves.length) { liste.hidden = true; return; }
         trouves.forEach(x => {
-          const a = Object.assign(document.createElement("a"), { className: "rg-item", href: x.href }); a.setAttribute("role", "option");
+          const a = Object.assign(document.createElement("a"), { className: "rs-item", href: x.href }); a.setAttribute("role", "option");
           if (x.externe) { a.target = "_blank"; a.rel = "noopener"; }
-          a.append(Object.assign(document.createElement("span"), { className: "rg-type", textContent: x.type }), Object.assign(document.createElement("strong"), { textContent: x.nom }));
+          a.append(Object.assign(document.createElement("span"), { className: "rs-type", textContent: x.type }), Object.assign(document.createElement("strong"), { textContent: x.nom }));
           if (x.desc) a.append(Object.assign(document.createElement("small"), { textContent: x.desc }));
           liste.append(a);
         });
@@ -479,7 +479,7 @@
   // Les textes modifiés sont rangés sur le serveur (« texte d'origine » → « texte affiché ») et appliqués à tout le monde.
   (function textesModifiables() {
     if (!window.SCOUTHUB_AUTH_API) return;      // version GitHub seule : pas de serveur pour les ranger
-    const CLE = "scouthub.textes", IGNORE = "script,style,input,textarea,select,svg,code,pre,[data-app],[data-titre],.tb-search,.rg-liste,#hello,.ex-item,#bar,.fil,.rail,.bottom-tabs,nav,table,#apps-barre,.ctx-menu,dialog,[data-donnee]";   // seulement les textes du contenu des pages
+    const CLE = "scouthub.textes", IGNORE = "script,style,input,textarea,select,svg,code,pre,[data-app],[data-titre],.tb-search,.rs-liste,#hello,.ex-item,#bar,.fil,.rail,.bottom-tabs,nav,table,#apps-barre,.ctx-menu,dialog,[data-donnee]";   // seulement les textes du contenu des pages
     let map = {}; try { map = JSON.parse(localStorage.getItem(CLE) || "{}") || {}; } catch {}
     // Seuls les textes qui viennent des feuilles du classeur (boutons de l\u2019accueil, rubriques des menus, contenu de Documentation) se modifient.
     const ZONES = "#cartes,#home,#rb-contenu,#rb-h1";
