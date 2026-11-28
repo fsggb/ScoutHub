@@ -170,26 +170,31 @@
 
   // ---------- impression de plusieurs fiches : sélection, page entière ou toute la sélection ----------
   let choisies = new Set();
-  function majLot() { const b = $("rg-imp-sel"); if (b) { b.disabled = !choisies.size; b.textContent = "Imprimer la sélection" + (choisies.size ? " (" + choisies.size + ")" : ""); } }
+  function majLot() { const b = $("rg-imprimer"); if (b) b.classList.toggle("avec-selection", choisies.size > 0); }
   function barreLot() {
-    if ($("rg-lot")) { majLot(); return; }
-    const bar = el("div", { id: "rg-lot", className: "rg-lot" });
-    bar.append(
-      el("button", { type: "button", id: "rg-imp-sel", className: "ghost", textContent: "Imprimer la sélection", disabled: true, onclick: () => imprimerLot([...choisies].sort((a, b) => a - b).map(i => courantes[i])) }),
-      el("button", { type: "button", id: "rg-imp-page", className: "ghost", textContent: "Imprimer cette page", onclick: () => imprimerLot(courantes) }),
-      el("button", { type: "button", id: "rg-imp-tout", className: "ghost", textContent: "Tout imprimer", onclick: imprimerTout }),
-      el("span", { className: "rg-lot-aide muted", textContent: "Cochez des lignes pour n’imprimer que celles-là." }));
-    document.querySelector(".rg-table-wrap").before(bar);
+    if ($("rg-imprimer")) { majLot(); return; }
+    // Une seule icône d'imprimante à côté de la recherche : son menu propose la sélection, la page ou tout.
+    const bouton = el("button", { type: "button", id: "rg-imprimer", className: "rg-icone", title: "Imprimer", ariaLabel: "Imprimer" });
+    bouton.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>';
+    bouton.onclick = ev => {
+      ev.stopPropagation(); document.querySelectorAll(".ctx-menu").forEach(n => n.remove());
+      const m = el("div", { className: "ctx-menu", role: "menu" }), act = (t, fn, off) => { const b = el("button", { type: "button", textContent: t, disabled: !!off }); b.setAttribute("role", "menuitem"); b.onclick = () => { m.remove(); fn(); }; m.append(b); };
+      act("Imprimer la sélection" + (choisies.size ? " (" + choisies.size + ")" : " — cochez des lignes"), () => imprimerLot([...choisies].sort((a, b) => a - b).map(i => courantes[i])), !choisies.size);
+      act("Imprimer cette page", () => imprimerLot(courantes)); act("Tout imprimer (" + total + ")", imprimerTout);
+      document.body.append(m); const q = bouton.getBoundingClientRect(); m.style.left = Math.min(q.left, innerWidth - m.offsetWidth - 8) + "px"; m.style.top = (q.bottom + 6) + "px";
+      const fermer = e => { if (!m.contains(e.target)) { m.remove(); removeEventListener("click", fermer, true); } }; setTimeout(() => addEventListener("click", fermer, true), 0);
+    };
+    const o = document.querySelector(".rg-outils"); if (o) o.append(bouton);
   }
   async function imprimerTout() {
     if (!total) return;
     if (total > 40 && !confirm("Imprimer les " + total + " fiches de cette sélection ? Cela peut faire beaucoup de pages.")) return;
-    const b = $("rg-imp-tout"); b.disabled = true; b.textContent = "Préparation…";
+    const b = $("rg-imprimer"); b.disabled = true;
     try {
       const toutes = [];
       for (let d = 0; d < total && d < 600; d += PAGE) { const o = await api("/donnees/lire", { an: sel.an, gk: sel.gk, uk: sel.uk, q, debut: d, limite: PAGE }); toutes.push(...o.lignes); }
       imprimerLot(toutes);
-    } catch (e) { alert(e.message); } finally { b.disabled = false; b.textContent = "Tout imprimer"; }
+    } catch (e) { alert(e.message); } finally { b.disabled = false; }
   }
   function imprimerLot(lignes) {
     if (!lignes || !lignes.length) return;

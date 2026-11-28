@@ -775,6 +775,21 @@ export async function authRoute(req, env, url, json, erreur) {
       await journaliserAction(env, email, "cellule", { rubrique: r.rubrique, ligne: n, colonne: r.colonne, avant: actuel.slice(0, 80), apres: valeur.slice(0, 80) });
       return json(200, { ok: true });
     }
+    // Ajout d'une ligne dans une rubrique (administrateur) : écrite à la fin de la feuille correspondante.
+    if (url.pathname === "/auth/ligne/ajouter") {
+      const r = await req.json().catch(() => ({}));
+      const email = await requireAdmin(env, r.token), def = RUBRIQUES[String(r.rubrique || "")];
+      if (!def || r.rubrique === "Lieux de camp") throw new Erreur("Rubrique non modifiable.");
+      const v = r.valeurs && typeof r.valeurs === "object" ? r.valeurs : {};
+      const DEFAUT = { etat: "Propre", camp: "Non", acces: "" };
+      const ligne = def.cols.map(c => String(v[c] === undefined ? (DEFAUT[c] || "") : v[c]).trim().slice(0, 4000));
+      if (!ligne.some(x => x)) throw new Erreur("Remplissez au moins un champ.");
+      const lettre = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[def.cols.length - 1];
+      try { await ajouterFeuille(env, "'" + def.feuille + "'!A:" + lettre, ligne, ["'" + def.feuille + "'!" + def.plage]); }
+      catch (e) { if (e instanceof Erreur && e.message === "LECTURE_SEULE") throw new Erreur("Le serveur n'a pas le droit d'écrire dans la feuille : elle doit être partagée avec lui en « Éditeur »."); throw e; }
+      await journaliserAction(env, email, "ligne+", { rubrique: r.rubrique, titre: ligne[def.cols.indexOf("titre") >= 0 ? def.cols.indexOf("titre") : 0] });
+      return json(200, { ok: true });
+    }
     if (url.pathname === "/auth/journal") {
       const r = await req.json().catch(() => ({})); await requireAdmin(env, r.token);
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS actions (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, email TEXT NOT NULL, type TEXT NOT NULL, detail TEXT NOT NULL)").run();
