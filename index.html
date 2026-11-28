@@ -5,13 +5,13 @@
   <script>if (window.top !== window.self) document.documentElement.remove();</script>
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="ScoutHub : les outils numériques de la Fédération des Scouts et Guides Godefroy de Bouillon, réunis au même endroit.">
+  <meta name="description" content="Intranet : les outils numériques de la Fédération des Scouts et Guides Godefroy de Bouillon, réunis au même endroit.">
   <meta name="theme-color" content="#000761">
-  <meta property="og:title" content="ScoutHub">
+  <meta property="og:title" content="Intranet de la fédération">
   <meta property="og:description" content="Les outils numériques de la Fédération des Scouts et Guides Godefroy de Bouillon.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://fsggb.github.io/ScoutHub/assets/fsggb.png">
-  <title>ScoutHub</title>
+  <title>Intranet</title>
   <link rel="icon" type="image/png" href="assets/fsggb.png">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="hub.css">
@@ -23,7 +23,7 @@
     <section id="auth" class="auth-split" aria-labelledby="auth-title" hidden>
       <aside class="auth-aside">
         <img src="assets/fsggb.png" alt="" width="72" height="72">
-        <h2>ScoutHub</h2>
+        <h2>Intranet</h2>
         <p>Les outils numériques de la fédération, réunis au même endroit.</p>
         <ul>
           <li><span><b>ChatGDB</b>, l’assistant de la fédération : questions, documents, aide à la rédaction.</span></li>
@@ -74,6 +74,7 @@
   </main>
   <script src="config.js"></script>
   <script src="common.js"></script>
+  <script src="/ChatGDB/panneau.js" data-contexte="accueil"></script>
   <script>(() => { const a = document.getElementById("invite-lien"); if (a && window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET) a.href = "https://fsggb.github.io/ScoutHub/outils.html"; })();</script>
   <script src="app.js"></script>
   <script src="scouthub-client.js" data-app="ScoutHub"></script>

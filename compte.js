@@ -26,7 +26,8 @@
     $("c-aucune").hidden = apps.length > 0;
     apps.forEach(a => {
       const li = document.createElement("li");
-      li.append(Object.assign(document.createElement("span"), { textContent: a.nom }));
+      const logo = Object.assign(document.createElement("img"), { alt: "", className: "c-logo", loading: "lazy" }); logo.src = /^(assets|https:|\/img\/)/.test(a.icone || "") ? a.icone : "assets/fsggb.png"; logo.onerror = () => { logo.src = "assets/fsggb.png"; };
+      li.append(logo, Object.assign(document.createElement("span"), { textContent: a.nom }));
       const btn = Object.assign(document.createElement("button"), { type: "button", className: "ghost small", textContent: "Remettre" });
       btn.onclick = () => { Hub.toggleMasquePerso(a.id); renderMasquees(); };
       li.append(btn); box.append(li);

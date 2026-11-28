@@ -245,7 +245,19 @@ export default {
           return json(200, { ok: true, id, url: info.spreadsheetUrl, proprietaire: "vous (classeur que vous avez choisi)", partage: "", feuilles: feuillesBase.map(x => ({ nom: x.nom, lignes: x.lignes })) });
         }
         // Sinon : classeur créé au nom de l'administrateur (délégation), à défaut dans le Drive du compte de service puis partagé avec lui.
+        // 1) Dans le dossier partagé avec le compte de service (EXPORT_DOSSIER) : visible de l'administrateur, aucune délégation nécessaire.
         let f, proprio = true, erreurs = [];
+        if (env.EXPORT_DOSSIER) {
+          try {
+            const jd = await jetonGoogle(env, "https://www.googleapis.com/auth/drive", "");
+            const fich = await appel(jd, "https://www.googleapis.com/drive/v3/files?supportsAllDrives=true&fields=id,webViewLink", { name: titre, mimeType: "application/vnd.google-apps.spreadsheet", parents: [env.EXPORT_DOSSIER] });
+            const js = await jetonGoogle(env, "https://www.googleapis.com/auth/spreadsheets", "");
+            const ajouts = feuillesBase.map((x, i) => i === 0 ? { updateSheetProperties: { properties: { sheetId: 0, title: x.nom.slice(0, 90) }, fields: "title" } } : { addSheet: { properties: { title: x.nom.slice(0, 90) } } });
+            if (ajouts.length) await appel(js, "https://sheets.googleapis.com/v4/spreadsheets/" + fich.id + ":batchUpdate", { requests: ajouts });
+            await journaliser(env, reel, "export", "creer", 0);
+            return json(200, { ok: true, id: fich.id, url: fich.webViewLink || ("https://docs.google.com/spreadsheets/d/" + fich.id), proprietaire: "dans votre dossier partagé", partage: "", feuilles: feuillesBase.map(x => ({ nom: x.nom, lignes: x.lignes })) });
+          } catch (e) { erreurs.push("dossier partagé : " + e.message); }
+        }
         for (const sub of [reel, ""]) {
           try { const jeton = await jetonGoogle(env, SCOPES, sub); f = await appel(jeton, "https://sheets.googleapis.com/v4/spreadsheets", { properties: { title: titre }, sheets: feuillesBase.map(x => ({ properties: { title: x.nom.slice(0, 90) } })) }); f.jeton = jeton; proprio = !!sub; break; }
           catch (e) { erreurs.push((sub ? "à votre nom : " : "compte de service : ") + e.message); }
