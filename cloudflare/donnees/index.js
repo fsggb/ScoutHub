@@ -289,6 +289,19 @@ export default {
         await journaliser(env, reel, "export", "creer", 0);
         return json(200, { ok: true, id: f.spreadsheetId, url: f.spreadsheetUrl, proprietaire: proprio ? "vous" : "compte de service (classeur partagé avec vous)", partage, feuilles: feuillesBase.map(x => ({ nom: x.nom, lignes: x.lignes })) });
       }
+      // Lecture de la copie (administrateur) pour la télécharger en .xlsx dans le navigateur : solution qui ne dépend d'aucun droit Google.
+      if (r.etape === "liste") return json(200, { ok: true, feuilles: feuillesBase.map(x => x.nom) });
+      if (r.etape === "lire") {
+        const nom = String(r.feuille || ""), debut = Math.max(0, parseInt(r.debut, 10) || 0), PAS = 300;
+        if (!FEUILLES[nom]) return erreur(400, "Demande invalide.");
+        const f = feuillesBase.find(x => x.nom === nom); if (!f) return erreur(404, "Feuille vide ou inconnue.");
+        const entetes = JSON.parse(f.entetes || "[]");
+        const { results } = await env.DB.prepare("SELECT rang, clair, secret, kid FROM lignes WHERE feuille = ?1 ORDER BY rang LIMIT ?2 OFFSET ?3").bind(nom, PAS, debut).all();
+        const lignes = [];
+        for (const l of results) { const o = { ...JSON.parse(l.clair), ...JSON.parse(await dechiffrer(env, l.secret, l.kid, nom + "|" + l.rang)) }; lignes.push({ rang: l.rang, v: entetes.map(h => o[h] === undefined ? "" : o[h]) }); }
+        await journaliser(env, reel, "export", nom, results.length);
+        return json(200, { ok: true, entetes, lignes, suivant: results.length < PAS ? null : debut + PAS, feuilles: debut === 0 ? feuillesBase.map(x => x.nom) : undefined });
+      }
       if (r.etape === "ecrire") {
         const id = String(r.id || ""), nom = String(r.feuille || ""), debut = Math.max(0, parseInt(r.debut, 10) || 0), PAS = 300;
         if (!/^[A-Za-z0-9_-]{20,80}$/.test(id) || !FEUILLES[nom]) return erreur(400, "Demande invalide.");

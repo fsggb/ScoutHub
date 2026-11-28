@@ -87,7 +87,7 @@
     // (cloudflare/src/auth.js), qui remplace ces actions de l'ancien backend Apps Script (voir MIGRATION.md). Tout le
     // reste (portail, ChatGDB, boutique…) continue d'appeler Apps Script via SCOUTHUB_API, inchangé ci-dessous.
     IDENTITE: { google: "/auth/google", codeDemander: "/auth/code/demander", codeVerifier: "/auth/code/verifier",
-      me: "/auth/me", logout: "/auth/logout", echange: "/auth/echange/emettre", profil: "/auth/profil", rubrique: "/auth/rubrique", outilsDisposer: "/auth/outils/disposer", outils: "/auth/outils", groupes: "/auth/admin/groupes", entrees: "/auth/entrees", entreeEcrire: "/auth/entree/ecrire", entreeSupprimer: "/auth/entree/supprimer", textes: "/auth/textes", ligneAjouter: "/auth/ligne/ajouter", cellule: "/auth/cellule", journal: "/auth/journal", prefs: "/auth/prefs", prefEcrire: "/auth/prefs/ecrire", adminComptes: "/auth/admin/comptes", adminCompte: "/auth/admin/compte", assistants: "/auth/assistants", assistantAjouter: "/auth/assistants/ajouter", assistantRetirer: "/auth/assistants/retirer", portailLire: "/auth/portail/lire", outilModifier: "/auth/outil/modifier", texteEcrire: "/auth/textes/ecrire", menu: "/auth/menu", adminList: "/auth/admin/list", adminSetRole: "/auth/admin/role", adminDelete: "/auth/admin/delete" },
+      me: "/auth/me", logout: "/auth/logout", echange: "/auth/echange/emettre", profil: "/auth/profil", rubrique: "/auth/rubrique", outilsDisposer: "/auth/outils/disposer", outils: "/auth/outils", groupes: "/auth/admin/groupes", entrees: "/auth/entrees", entreeEcrire: "/auth/entree/ecrire", entreeSupprimer: "/auth/entree/supprimer", textes: "/auth/textes", adminArbre: "/auth/admin/arbre", ligneAjouter: "/auth/ligne/ajouter", cellule: "/auth/cellule", journal: "/auth/journal", prefs: "/auth/prefs", prefEcrire: "/auth/prefs/ecrire", adminComptes: "/auth/admin/comptes", adminCompte: "/auth/admin/compte", assistants: "/auth/assistants", assistantAjouter: "/auth/assistants/ajouter", assistantRetirer: "/auth/assistants/retirer", portailLire: "/auth/portail/lire", outilModifier: "/auth/outil/modifier", texteEcrire: "/auth/textes/ecrire", menu: "/auth/menu", adminList: "/auth/admin/list", adminSetRole: "/auth/admin/role", adminDelete: "/auth/admin/delete" },
 
     async call(action, data = {}) {
       if (simule()) {
@@ -272,7 +272,7 @@
     placerRecherche() {
       const w = Hub._wrapRecherche, bar = $("bar"), fil = document.getElementById("fil"); if (!w || !bar || !w.isConnected && !bar.isConnected) return;
       const bureau = window.matchMedia("(min-width:880px)").matches;
-      if (bureau && fil) { if (w.parentNode !== fil) fil.append(w); w.classList.add("dans-fil"); }
+      if (bureau && fil) { if (w.parentNode !== fil) fil.append(w); w.classList.add("dans-fil"); const u = document.getElementById("fil-annuler"), rr = document.getElementById("fil-refaire"); if (u) fil.append(u); if (rr) fil.append(rr); }
       else { w.classList.remove("dans-fil"); const ref = bar.querySelector(".tb-edition") || bar.querySelector(".tb-gaufre") || bar.querySelector(".tb-avatar"); if (w.parentNode !== bar) { if (ref) bar.insertBefore(w, ref); else bar.append(w); } }
     },
 
@@ -363,7 +363,7 @@
         chemin.append(li);
       });
       const defaire = bouton(svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'), "Annuler (Ctrl+Z)", () => Hub.annuler(), "optionnel"), refaire = bouton(svg('<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>'), "Rétablir (Ctrl+Y)", () => Hub.refaire(), "optionnel"); defaire.id = "fil-annuler"; refaire.id = "fil-refaire";
-      nav.append(bouton(I.retour, "Page précédente", () => history.back()), bouton(I.avant, "Page suivante", () => history.forward(), "optionnel"), haut, bouton(I.actualiser, "Actualiser", opts.rafraichir || (() => location.reload()), "optionnel"), chemin, defaire, refaire);
+      nav.append(bouton(I.retour, "Page précédente", () => history.back()), bouton(I.avant, "Page suivante", () => history.forward(), "optionnel"), haut, bouton(I.actualiser, "Actualiser", opts.rafraichir || (() => location.reload()), "optionnel"), chemin);
       bar.after(nav);   // seconde ligne de l'en-tête (masquée sur téléphone)
       Hub.majHistorique();
       Hub.placerRecherche();
@@ -437,8 +437,8 @@
     // Onglets du bas et du panneau latéral. ChatGDB y est pour l'administrateur (au lieu de la rubrique Outils).
     tabs(user) {
       const t = Hub.TABS.slice();
-      if (user && ["chef_unite", "chef_groupe", "equipe_nationale", "admin"].includes(Hub.normRole(user.role)) && !Hub.simule()) t.push(["partage", "Partage", "partage.html"]);
-      if (user && ["chef_unite", "chef_groupe", "equipe_nationale", "admin"].includes(Hub.normRole(user.role)) && !Hub.simule()) t.push(["chatgdb", "ChatGDB", "chatgdb.html"]);
+      if (user && ["chef_unite", "chef_groupe", "equipe_nationale", "admin"].includes(Hub.normRole(user.role))) t.push(["partage", "Partage", "partage.html"]);
+      if (user && ["chef_unite", "chef_groupe", "equipe_nationale", "admin"].includes(Hub.normRole(user.role))) t.push(["chatgdb", "ChatGDB", "chatgdb.html"]);
       return t;
     },
     TABS: [["accueil", "Accueil", "index.html"], ["documentation", "Documentation", "documentation.html"], ["inscriptions", "Inscriptions", "inscriptions.html"], ["outils", "Outils", "outils.html"]],

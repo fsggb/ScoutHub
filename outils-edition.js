@@ -124,18 +124,19 @@
     const apercu = el("img", { alt: "", className: "oe-apercu" }); const maj = () => { const v = img[1].value.trim(); apercu.src = /^images\//i.test(v) ? "/img/" + v.split("/").map(encodeURIComponent).join("/") : /^https:\/\//i.test(v) ? v : "assets/fsggb.png"; apercu.hidden = false; }; img[1].oninput = maj; maj();
     const pub = el("select", { id: "oe-pub" }); [["", "Ne pas changer"], ["all", "Tous les membres de la fédération"], ["chefs", "Chefs d’unité et au-dessus"], ["chefs-de-groupe", "Chefs de groupe et au-dessus"], ["equipe-nationale", "Équipe nationale et au-dessus"], ["admin", "Administrateur seulement"]].forEach(([v, t]) => pub.append(el("option", { value: v, textContent: t })));
     const masque = el("input", { type: "checkbox", id: "oe-masque", checked: !!a.masque });
+    const defaut = el("input", { type: "checkbox", id: "oe-defaut", checked: !!a.defaut });
     const statut = el("p", { className: "status", role: "status" });
     const ok = el("button", { type: "submit", className: "primary", textContent: "Enregistrer" }), non = el("button", { type: "button", className: "ghost", textContent: "Annuler" });
     f.append(el("h2", { textContent: "Modifier l’outil" }), ...nom, ...desc, ...adr, ...img, apercu,
       el("label", { htmlFor: "oe-pub", textContent: "Qui le voit ?" }), pub,
-      el("label", { className: "oe-case" }, masque, " Masqué pour tout le monde (sauf l’administrateur)"), statut,
+      el("label", { className: "oe-case" }, masque, " Masqué pour tout le monde (sauf l’administrateur)"), el("label", { className: "oe-case" }, defaut, " Masqué par défaut (chacun peut l’afficher dans Mon compte)"), statut,
       el("div", { className: "dlg-actions" }, non, ok));
     dlg.append(f); document.body.append(dlg); dlg.showModal();
     const fermer = () => { dlg.close(); dlg.remove(); }; non.onclick = fermer; dlg.addEventListener("cancel", () => dlg.remove());
     f.onsubmit = async ev => {
       ev.preventDefault(); ok.disabled = true; statut.textContent = "Enregistrement…";
-      try { const rep = await Hub.call("outilModifier", { cle, nom: nom[1].value, description: desc[1].value, url: adr[1].value, image: img[1].value, publique: pub.value, masque: masque.checked });
-        { const apres = { nom: nom[1].value, description: desc[1].value, url: adr[1].value, image: img[1].value, publique: pub.value, masque: masque.checked }, avant = { nom: a.nom, description: a.desc || "", url: a.url || "", image: imageBrute, publique: "", masque: !!a.masque };
+      try { const rep = await Hub.call("outilModifier", { cle, nom: nom[1].value, description: desc[1].value, url: adr[1].value, image: img[1].value, publique: pub.value, masque: masque.checked, defaut: defaut.checked });
+        { const apres = { nom: nom[1].value, description: desc[1].value, url: adr[1].value, image: img[1].value, publique: pub.value, masque: masque.checked, defaut: defaut.checked }, avant = { nom: a.nom, description: a.desc || "", url: a.url || "", image: imageBrute, publique: "", masque: !!a.masque, defaut: !!a.defaut };
           Hub.enregistrerAction({ libelle: "modification de « " + avant.nom + " »", annuler: async () => { await Hub.call("outilModifier", { cle, ...avant }); await Portail.refresh(rerendre); rerendre(); }, refaire: async () => { await Hub.call("outilModifier", { cle, ...apres }); await Portail.refresh(rerendre); rerendre(); } }); } fermer(); await Portail.refresh(rerendre); rerendre(); if (rep.avertissement) alert(rep.avertissement); else etat("Enregistré ✓"); }
       catch (e) { statut.textContent = e.message; statut.classList.add("error"); ok.disabled = false; }
     };

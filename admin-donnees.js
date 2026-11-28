@@ -22,7 +22,7 @@
   $("tb-textes").onclick = () => onglet("textes");
   $("tb-acces").onclick = () => onglet("acces");
   // Accès de la fédération : même présentation que les inscriptions (filtres repliables à gauche, liste, fiche qui remplace la liste).
-  let comptesFede = null, statsFede = null, tri = { cle: "email", sens: 1 }, filtres = { role: "", groupe: "" };
+  let arbre = null, personnesFede = [], filtres = { role: "", groupe: "" }, repliees = new Set();
   const el = (t, p, ...k) => { const n = Object.assign(document.createElement(t), p || {}); n.append(...k); return n; };
   function facette(titre, cle, items) {
     const sec = el("section", { className: "rg-fx" }), cleR = "scouthub.ac.replie." + cle;
@@ -34,40 +34,51 @@
     const ligne = (v, lib, n) => { const choisi = filtres[cle] === v; const b = el("button", { type: "button", className: "rg-fx-ligne" + (choisi ? " choisi" : ""), onclick: () => { filtres[cle] = choisi ? "" : v; acces(); } }); b.setAttribute("role", "option"); b.append(el("span", { className: "rg-fx-coche", textContent: choisi ? "✓" : "" }), el("span", { className: "rg-fx-lib", textContent: lib }), el("span", { className: "rg-cnt", textContent: n })); return b; };
     boite.append(ligne("", "Tous", items.reduce((s2, x) => s2 + x.n, 0))); items.forEach(x => boite.append(ligne(x.v, x.lib, x.n))); sec.append(boite); return sec;
   }
+  // Accès de la fédération : la feuille « Groupes et unités » telle quelle (groupe › unité › personne, avec ses adresses pro et perso) ; les accès partagés sous la personne.
   async function acces() {
     const corps = $("ac-body");
-    if (!comptesFede) { say($("ac-etat"), "Chargement…"); try { const o = await Hub.call("adminComptes"); comptesFede = o.comptes; statsFede = o.stats; } catch (e) { say($("ac-etat"), e.message, true); return; } initStats(); say($("ac-etat"), ""); }
-    const q = $("ac-filtre").value.trim().toLowerCase(), regroupe = $("ac-regrouper").checked, rang = r => Hub.ROLE_ORDER.indexOf(r);
-    const filtre = (c, sans) => (!q || [c.email, c.adresses.join(" "), c.groupe, c.unite, c.nom, c.origine].join(" ").toLowerCase().includes(q)) && (sans === "role" || !filtres.role || c.role === filtres.role) && (sans === "groupe" || !filtres.groupe || c.groupe === filtres.groupe);
-    const compter = (cle, sans) => { const m = new Map(); comptesFede.filter(c => filtre(c, sans)).forEach(c => { const v = c[cle] || ""; if (v) m.set(v, (m.get(v) || 0) + 1); }); return m; };
+    if (!arbre) {
+      say($("ac-etat"), "Chargement…");
+      try { arbre = await Hub.call("adminArbre"); } catch (e) { say($("ac-etat"), e.message, true); return; }
+      personnesFede = []; arbre.groupes.forEach(g => g.unites.forEach(u => u.personnes.forEach(p => personnesFede.push({ ...p, groupe: g.nom, unite: u.nom })))); arbre.hors.forEach(p => personnesFede.push({ ...p, groupe: "Hors feuille", unite: "" }));
+      initStats(); say($("ac-etat"), "");
+    }
+    const q = $("ac-filtre").value.trim().toLowerCase();
+    const ok = (p, sans) => (!q || [p.nom, p.groupe, p.unite, ...p.mails.map(m => m.a), ...p.partages.flatMap(x => [x.a, x.nom])].join(" ").toLowerCase().includes(q)) && (sans === "role" || !filtres.role || p.role === filtres.role) && (sans === "groupe" || !filtres.groupe || p.groupe === filtres.groupe);
+    const compter = (cle, sans) => { const m = new Map(); personnesFede.filter(p => ok(p, sans)).forEach(p => { const v = p[cle] || ""; if (v) m.set(v, (m.get(v) || 0) + 1); }); return m; };
     const fac = $("ac-facettes"); fac.textContent = "";
     fac.append(facette("Profil", "role", Hub.ROLE_ORDER.slice().reverse().map(r => ({ v: r, lib: Hub.ROLE_LABELS[r], n: compter("role", "role").get(r) || 0 })).filter(x => x.n)));
     fac.append(facette("Groupe", "groupe", [...compter("groupe", "groupe")].sort((a, b) => a[0].localeCompare(b[0], "fr")).map(([v, n]) => ({ v, lib: v, n }))));
     $("ac-effacer").hidden = !filtres.role && !filtres.groupe; $("ac-effacer").onclick = () => { filtres = { role: "", groupe: "" }; acces(); };
-    corps.textContent = "";
-    const vus = comptesFede.filter(c => filtre(c)).sort((a, b) => (regroupe ? (a.groupe || "~").localeCompare(b.groupe || "~", "fr") || (a.unite || "").localeCompare(b.unite || "", "fr") : 0) || (tri.cle === "role" ? rang(b.role) - rang(a.role) : String(a[tri.cle] || "").localeCompare(String(b[tri.cle] || ""), "fr")) * tri.sens);
-    $("ac-compte").textContent = vus.length + " personne" + (vus.length > 1 ? "s" : "");
-    let courant = null;
-    vus.slice(0, 800).forEach(c => {
-      if (regroupe && c.groupe !== courant) { courant = c.groupe; corps.append(el("tr", { className: "ac-groupe-ligne" }, el("td", { colSpan: 5, textContent: courant || "Sans groupe" }))); }
-      const tr = el("tr", { tabIndex: 0, className: c.assistant ? "ac-assistant" : "" });
-      [c.email + (c.adresses.length > 1 ? "  (+" + (c.adresses.length - 1) + ")" : ""), Hub.ROLE_LABELS[c.role] || c.role, c.groupe || "—", c.unite || "—", c.origine || ""].forEach((t, n) => tr.append(el("td", { textContent: t, className: n === 0 ? "rg-nom" : (t === "—" ? "rg-vide" : "") })));
-      tr.onclick = () => fiche(c.email); tr.onkeydown = e => { if (e.key === "Enter") fiche(c.email); };
-      tr.oncontextmenu = ev => { ev.preventDefault(); menuCompte(ev, c); };
-      corps.append(tr);
-    });
-    document.querySelectorAll("#ac-table th[data-tri]").forEach(th => { const go = () => { tri = { cle: th.dataset.tri, sens: tri.cle === th.dataset.tri ? -tri.sens : 1 }; acces(); }; th.onclick = go; th.onkeydown = e => { if (e.key === "Enter") go(); }; th.setAttribute("aria-sort", tri.cle === th.dataset.tri ? (tri.sens > 0 ? "ascending" : "descending") : "none"); });
+    corps.textContent = ""; let nb = 0;
+    const entete = (niveau, cle, texte, n) => { const ferme = repliees.has(cle); const tr = el("tr", { className: "ac-niv ac-niv" + niveau }, el("td", { colSpan: 4 }, el("button", { type: "button", className: "ac-plier", textContent: (ferme ? "▸ " : "▾ ") + texte }), el("span", { className: "rg-cnt", textContent: n }))); tr.onclick = () => { ferme ? repliees.delete(cle) : repliees.add(cle); acces(); }; corps.append(tr); return ferme; };
+    const ligne = p => {
+      nb++; const connu = p.mails.some(m => m.connu);
+      const tr = el("tr", { tabIndex: 0, className: "ac-personne" }, el("td", { className: "rg-nom", textContent: p.nom || p.mails[0].a }),
+        el("td", {}, ...p.mails.map(m => el("span", { className: "ac-mail ac-" + (m.t === "officielle" ? "pro" : m.t === "personnelle" ? "perso" : "autre"), title: m.t, textContent: m.a }))),
+        el("td", { textContent: Hub.ROLE_LABELS[p.role] || p.role }), el("td", { className: connu ? "ac-ok" : "rg-vide", textContent: connu ? "● connecté" : "jamais" }));
+      const ouvrirFiche = () => fiche((p.mails.find(m => m.connu) || p.mails[0]).a); tr.onclick = ouvrirFiche; tr.onkeydown = e => { if (e.key === "Enter") ouvrirFiche(); }; tr.oncontextmenu = ev => { ev.preventDefault(); menuCompte(ev, { email: p.mails[0].a }); }; corps.append(tr);
+      p.partages.filter(() => true).forEach(x => corps.append(el("tr", { className: "ac-partage" }, el("td", { className: "ac-indent", textContent: "↳ accès partagé" }), el("td", {}, el("span", { className: "ac-mail ac-autre", textContent: x.a })), el("td", { textContent: x.nom }), el("td", { className: "rg-vide", textContent: x.expire ? "jusqu’au " + new Date(x.expire).toLocaleDateString("fr-FR", { timeZone: "UTC" }) : "sans limite" }))));
+    };
+    const parGroupe = new Map(); personnesFede.filter(p => ok(p)).forEach(p => { if (!parGroupe.has(p.groupe)) parGroupe.set(p.groupe, new Map()); const g = parGroupe.get(p.groupe); if (!g.has(p.unite)) g.set(p.unite, []); g.get(p.unite).push(p); });
+    for (const [gNom, unites] of [...parGroupe].sort((a, b) => (a[0] === "Hors feuille") - (b[0] === "Hors feuille") || a[0].localeCompare(b[0], "fr"))) {
+      const total = [...unites.values()].reduce((t, l) => t + l.length, 0);
+      if (entete(1, "g:" + gNom, gNom, total)) continue;
+      for (const [uNom, ps] of unites) { if (uNom) { if (entete(2, "u:" + gNom + "|" + uNom, uNom.replace(gNom.split(" : ")[0] + " : ", ""), ps.length)) continue; } ps.forEach(ligne); }
+    }
+    $("ac-compte").textContent = personnesFede.filter(p => ok(p)).length + " personne" + (personnesFede.filter(p => ok(p)).length > 1 ? "s" : "");
   }
   function initStats() {
-    const s = statsFede, bar = $("ac-stats"); bar.textContent = "";
-    [["Personnes", s.total], ["Comptes ouverts", s.ouverts], ["Partages actifs", s.partages], ...Hub.ROLE_ORDER.slice().reverse().filter(r => s.parRole[r]).map(r => [Hub.ROLE_LABELS[r], s.parRole[r]])].forEach(([k, v]) => bar.append(el("div", { className: "stat" }, el("b", { textContent: v }), el("span", { textContent: k }))));
-    $("ac-filtre").oninput = acces; $("ac-regrouper").onchange = acces;
+    const bar = $("ac-stats"); bar.textContent = ""; const par = {}; personnesFede.forEach(p => { par[p.role] = (par[p.role] || 0) + 1; });
+    const partages = personnesFede.reduce((t, p) => t + p.partages.length, 0), ouverts = personnesFede.filter(p => p.mails.some(m => m.connu)).length;
+    [["Personnes", personnesFede.length], ["Connectées", ouverts], ["Accès partagés", partages], ...Hub.ROLE_ORDER.slice().reverse().filter(r => par[r]).map(r => [Hub.ROLE_LABELS[r], par[r]])].forEach(([k, v]) => bar.append(el("div", { className: "stat" }, el("b", { textContent: v }), el("span", { textContent: k }))));
+    $("ac-filtre").oninput = acces;
   }
   function menuCompte(ev, c) {
     document.querySelectorAll(".ctx-menu").forEach(n => n.remove());
     const m = el("div", { className: "ctx-menu", role: "menu" });
     const action = (txt, fn) => { const b = el("button", { type: "button", textContent: txt }); b.setAttribute("role", "menuitem"); b.onclick = () => { m.remove(); fn(); }; m.append(b); };
-    action("Ouvrir la fiche", () => fiche(c.email)); action("Voir le site comme cette personne", () => Hub.simulerComme(c.email)); action("Copier l’adresse", () => { try { navigator.clipboard.writeText(c.email); } catch {} });
+    action("Ouvrir la fiche", () => fiche(c.email)); action("Voir le site comme cette personne", async () => { await Hub.simulerComme(c.email); location.href = "index.html"; }); action("Copier l’adresse", () => { try { navigator.clipboard.writeText(c.email); } catch {} });
     document.body.append(m); m.style.left = Math.min(ev.clientX, innerWidth - m.offsetWidth - 8) + "px"; m.style.top = Math.min(ev.clientY, innerHeight - m.offsetHeight - 8) + "px";
     const fermer = e => { if (!m.contains(e.target) || e.type === "keydown") { m.remove(); removeEventListener("click", fermer, true); removeEventListener("keydown", fermer, true); } };
     setTimeout(() => { addEventListener("click", fermer, true); addEventListener("keydown", fermer, true); }, 0);
@@ -79,7 +90,7 @@
       const o = await Hub.call("adminCompte", { email }), c = o.compte, a = o.acces;
       const liste = items => items.length ? el("ul", { className: "ac-liste" }, ...items.map(x => el("li", { textContent: x }))) : el("p", { className: "muted", textContent: "Aucun." });
       z.textContent = "";
-      const voir = el("button", { type: "button", className: "rg-d-btn texte", textContent: "Voir le site comme cette personne", onclick: () => Hub.simulerComme(c.email) });
+      const voir = el("button", { type: "button", className: "rg-d-btn texte", textContent: "Voir le site comme cette personne", onclick: async () => { await Hub.simulerComme(c.email); location.href = "index.html"; } });
       z.append(el("div", { className: "rg-detail-tete" }, el("button", { type: "button", className: "rg-d-btn texte", textContent: "← Liste", onclick: fermerFiche }), el("span", { className: "rg-d-espace" }), voir, el("button", { type: "button", className: "rg-d-btn", textContent: "✕", title: "Fermer", onclick: fermerFiche })));
       const carte = el("div", { className: "rg-carte" });
       carte.append(el("div", { className: "rg-id" }, el("span", { className: "rg-rond", textContent: (c.nom || c.email).slice(0, 2).toUpperCase() }), el("div", {}, el("h2", { textContent: c.nom || c.email }), el("p", { textContent: [Hub.ROLE_LABELS[c.role] || c.role, c.unite, c.groupe].filter(Boolean).join(" · ") }))));
@@ -91,8 +102,8 @@
       if (a.assistants.length) bloc("Accès partagés", liste(a.assistants.map(x => x.nom ? x.nom + " — " + x.mail : x.mail)));
       if (c.connu && !(c.role === "admin" && ["jb.combet@fsggb.fr", "president@fsggb.fr", "service-informatique@fsggb.fr"].includes(c.email))) {
         const sel = el("select", { className: "role-select", ariaLabel: "Profil" }); Hub.ROLE_ORDER.forEach(r => sel.append(el("option", { value: r, textContent: Hub.ROLE_LABELS[r], selected: r === c.role })));
-        sel.onchange = async () => { try { await Hub.call("adminSetRole", { email: c.email, role: sel.value }); comptesFede = null; say($("ac-etat"), "Profil mis à jour."); } catch (e) { alert(e.message); sel.value = c.role; } };
-        const sup = el("button", { type: "button", className: "text-danger", textContent: "Supprimer ce compte" }); sup.onclick = async () => { if (!confirm("Supprimer le compte " + c.email + " ?")) return; try { await Hub.call("adminDelete", { email: c.email }); fermerFiche(); comptesFede = null; acces(); } catch (e) { alert(e.message); } };
+        sel.onchange = async () => { try { await Hub.call("adminSetRole", { email: c.email, role: sel.value }); arbre = null; say($("ac-etat"), "Profil mis à jour."); } catch (e) { alert(e.message); sel.value = c.role; } };
+        const sup = el("button", { type: "button", className: "text-danger", textContent: "Supprimer ce compte" }); sup.onclick = async () => { if (!confirm("Supprimer le compte " + c.email + " ?")) return; try { await Hub.call("adminDelete", { email: c.email }); fermerFiche(); arbre = null; acces(); } catch (e) { alert(e.message); } };
         bloc("Profil du compte", sel, el("p", {}, sup));
       }
       z.append(carte);
@@ -140,6 +151,27 @@
     catch (e) { say($("dn-etat"), e.message, true); }
   }
   $("dn-tout").onclick = () => synchroniser();
+  // Téléchargement en .xlsx : la copie du serveur est lue par morceaux puis assemblée dans le navigateur (aucun droit Google nécessaire).
+  async function exportExcel() {
+    const b = $("dn-xlsx"), etat = $("dn-export-etat"); b.disabled = true;
+    try {
+      say(etat, "Préparation…");
+      if (!window.XLSX) await new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload = ok; s.onerror = () => ko(new Error("Bibliothèque Excel indisponible (connexion ?).")); document.head.append(s); });
+      const classeur = XLSX.utils.book_new(); let total = 0; const noms = (await api("/donnees/export", { etape: "liste" })).feuilles;
+      for (const nom of noms) {
+        let debut = 0, ent = []; const lignes = [];
+        while (debut !== null) {
+          const o = await api("/donnees/export", { etape: "lire", feuille: nom, debut });
+          ent = o.entetes; o.lignes.forEach(l => { while (lignes.length + 2 < l.rang) lignes.push([]); lignes.push(l.v); }); total += o.lignes.length; debut = o.suivant; say(etat, "Lecture de « " + nom + " »… " + total.toLocaleString("fr-FR") + " lignes");
+        }
+        XLSX.utils.book_append_sheet(classeur, XLSX.utils.aoa_to_sheet([ent, ...lignes]), String(nom).slice(0, 31));
+      }
+      XLSX.writeFile(classeur, "export-intranet-" + new Date().toISOString().slice(0, 10) + ".xlsx");
+      say(etat, "Fichier téléchargé (" + total.toLocaleString("fr-FR") + " lignes). Vous pouvez le glisser dans votre Drive.");
+    } catch (e) { say(etat, "Export impossible : " + e.message, true); } finally { b.disabled = false; }
+  }
+  $("dn-xlsx").onclick = exportExcel;
+
   // Export : un classeur Google dans le Drive de l'administrateur, copie exacte des données du serveur (créé puis rempli par morceaux).
   $("dn-export").onclick = async () => {
     const b = $("dn-export"), etat = $("dn-export-etat"); b.disabled = true;
