@@ -27,25 +27,25 @@ Les sessions cloud repartent d'un conteneur neuf : ces outils disparaissent et s
    ```
    Sur le PC de l'utilisateur, ces commandes se lancent dans PowerShell, puis on redémarre Claude Code.
 
-## Repères
-- Serveur : `backend/` (Apps Script : `Code.gs` cœur, `CathIA.gs`, `Bibliotheque.gs` modules) ; le code à coller est aussi
-  publié dans un artefact « Serveur unique ScoutHub ».
-- **ScoutHub est une plateforme de routage** : le portail (pages d'accueil, connexion, administration) et l'assemblage des applications
-  (`apps.txt`, `.github/workflows/pages.yml`). Rien d'autre ne doit y vivre : chaque application garde son contenu dans son dépôt.
-- Base de connaissances de ChatGDB : dans le dépôt **ChatGDB** (`connaissances/src/**.md`, format `connaissances/FORMAT.md`, liste des
-  fiches par dépôt `connaissances/depots.txt`, générateur `scripts/connaissances.mjs`). Le déploiement de ScoutHub la construit sous
-  `/ChatGDB/connaissances/` (générateur lancé sous le mode « permission » de Node) ; ChatGDB la publie aussi seul.
-- Relais Cloudflare du mode rapide de ChatGDB : `cloudflare/` (Worker + D1, `wrangler.jsonc`) (propriétés RELAIS_URL, RELAIS_SECRET).
-- Projet en cours : migrer le serveur vers Cloudflare (Workers + D1 + Durable Objects), Apps Script ne gardant que
-  le Drive (bibliothèque, CathIA) et la boutique.
+## Repères (état au 28/11/2026)
+- **Plus d'Apps Script** : le serveur d'origine (`backend/`) est abandonné (son adresse ne répond plus) ; tout passe par Cloudflare. Ne pas y retoucher.
+- **Architecture** : voir `docs/architecture-cible.md`. Portail (ce dépôt) = sites statiques ; Workers : `auth` (comptes, sessions, outils, textes),
+  `donnees` (miroir chiffré des feuilles, registre), `scouthub` (API du portail + ChatGDB : /chat, /chatgdb/*), `intranet` (sert le portail aux membres connectés,
+  routeur vers les Workers d'outils, vignette du logo), `chatgdb` (dépôt ChatGDB). Déploiement : Cloudflare Workers Builds (connexion au dépôt, sans jeton).
+- **La feuille du classeur pilote l'interface** : onglets Outils (colonnes A–J), Sections, Textes, Accueil, Menu, Documentation… Les modifications faites dans
+  l'interface sont écrites dans la feuille si le compte de service (intranet-general-serveur@intranet-general.iam.gserviceaccount.com) est **Éditeur** ; sinon
+  elles sont gardées sur le serveur (tables `outil_modifs`, `dispo_attente`, `textes`) et s'appliquent quand même.
+- **ScoutHub est une plateforme de routage** : portail, connexion, administration, assemblage des applications (`apps.txt`, `.github/workflows/pages.yml`).
+  Chaque application garde son contenu dans son dépôt.
+- fsggb.github.io/ScoutHub reste utilisable seul (`config.js` : `SCOUTHUB_LEGACY` selon l'adresse) : sans serveur, aucune donnée sensible.
+- Base de connaissances de ChatGDB : dans le dépôt **ChatGDB** (`connaissances/src/**.md`, `scripts/connaissances.mjs`) ; le Worker `scouthub` la lit via la liaison `CHATGDB`.
+- Tests de l'interface : créer un compte `test-*@fsggb.fr` + session dans D1 (jamais de vrai jeton administrateur), intercepter les écritures, supprimer ensuite.
+- Un contrôle de sécurité bloque les suppressions massives en base et les partages de fichiers Drive : demander à l'utilisateur.
 
-## Cloudflare : déploiement automatique et un Worker par outil
-- Fusionner sur `main` déclenche le déploiement par **Cloudflare lui-même** (Workers Builds : chaque Worker est connecté au dépôt, sans jeton).
-  Réglages par Worker : voir `docs/architecture-cible.md` (dossier racine, commande de build). `.github/workflows/cloudflare.yml` n'est qu'un secours manuel (secrets requis).
-- Un Worker par outil : l'intranet sert `/ChatGDB/*` via la liaison de service `CHATGDB` (Worker `chatgdb`, déployé par le workflow
-  `cloudflare.yml` du dépôt ChatGDB). Ajouter un outil = table `OUTILS` dans `cloudflare/intranet/src/index.js` + liaison dans
-  `cloudflare/intranet/wrangler.jsonc` (le Worker de l'outil doit exister avant le déploiement de l'intranet).
-- Accès chef : se règle dans la feuille Google « Groupes et unités » (synchronisation à 03:15 UTC ou Administration > Données > Tout
-  synchroniser), sans toucher à Cloudflare.
-- fsggb.github.io/ScoutHub reste utilisable seul (`config.js` : `SCOUTHUB_LEGACY` selon l'adresse) : identité Apps Script, aucune donnée sensible.
-  Apps Script accepte aussi les sessions de l'intranet (`sessionCloudflare_` dans `backend/Code.gs` → `/auth/session/valider`).
+## Cloudflare : déploiement et un Worker par outil
+- Fusionner sur `main` déclenche le déploiement par **Cloudflare** (Workers Builds) : auth `cloudflare/auth`, donnees `cloudflare/donnees`, scouthub `cloudflare`,
+  intranet `cloudflare/intranet` (build `node construire.mjs`), chatgdb (dépôt ChatGDB, build `sh scripts/construire-worker.sh`).
+  `.github/workflows/cloudflare.yml` n'est qu'un secours manuel.
+- Un Worker par outil : l'intranet sert `/ChatGDB/*` via la liaison `CHATGDB`. Ajouter un outil = table `OUTILS` dans `cloudflare/intranet/src/index.js`
+  + liaison dans `cloudflare/intranet/wrangler.jsonc` (le Worker de l'outil doit exister avant).
+- Accès chef : feuille « Groupes et unités » (synchronisation à 23 h UTC, vérification à l'arrivée, ou Administration > Données > Tout synchroniser).
