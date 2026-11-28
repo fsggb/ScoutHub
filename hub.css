@@ -409,3 +409,21 @@ body:has(.rail.etendu) .ex-page{left:240px}@media (max-width:879px){.ex-page{top
 .ex-sections h2{margin:18px 0 8px}.ex-biblio{background:#fff;border:1px solid #e7e4dc;border-radius:10px;margin:6px 0;padding:0}.ex-biblio summary{cursor:pointer;padding:10px 14px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;list-style:none}.ex-biblio summary::-webkit-details-marker{display:none}.ex-biblio summary::before{content:"▸";color:#8a6d00}.ex-biblio[open] summary::before{content:"▾"}.ex-biblio .ex-corps{padding:4px 16px 14px 32px}.ex-biblio small{color:#6b6e7e}
 /* Liste : colonnes lisibles */
 .ex-liste .ex-item{display:grid;grid-template-columns:48px minmax(160px,1.1fr) minmax(0,2fr) auto;gap:12px}.ex-liste .ex-texte{display:contents}.ex-liste .ex-texte strong{grid-column:2}.ex-liste .ex-texte small{display:none}.ex-liste .ex-resume{grid-column:3}
+
+/* Accès fédération : arbre visuel (groupe › unité › personne) */
+.ac-zone{overflow:auto;padding:8px 4px 24px}.ac-arbre{display:flex;flex-direction:column;gap:10px}
+.ac-d>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;user-select:none}.ac-d>summary::-webkit-details-marker{display:none}
+.ac-d>summary::before{content:"▸";color:#6b6f86;font-size:12px;width:12px;transition:transform .15s}.ac-d[open]>summary::before{transform:rotate(90deg)}
+.ac-d1>summary{background:linear-gradient(#fff,#e8e5f6);border:1px solid #cfcbe6;font-weight:700;color:#2a2670}.ac-d2>summary{background:#f6f5fb;font-weight:600;color:#3a3d4a}
+.ac-ico{font-size:16px}.ac-tit{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac-enf{margin:4px 0 4px 16px;padding-left:18px;border-left:2px solid #d4d0ea;display:flex;flex-direction:column;gap:6px}
+.ac-enf>*{position:relative}.ac-enf>*::before{content:"";position:absolute;left:-18px;top:18px;width:16px;border-top:2px solid #d4d0ea}
+.ac-p{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid #eceaf5;border-radius:10px;background:#fff;cursor:pointer}
+.ac-p:hover,.ac-p:focus-visible{background:#f4f6ff;border-color:#b8c4f0;outline:none}.ac-fl{color:#9aa0b8;font-size:20px}.ac-p:hover .ac-fl{color:#1a73e8}
+.ac-av{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:#e8eaf0;color:#434a63}
+.ac-av-admin{background:#e2ddff;color:#3d2fa3}.ac-av-chef_groupe{background:#d8ecff;color:#0b5394}.ac-av-chef_unite{background:#dcf5e3;color:#1e6b3a}.ac-av-equipe_nationale{background:#ffe9cc;color:#8a4b00}
+.ac-pc{flex:1;min-width:0}.ac-pl{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.ac-role{font-size:11px;padding:1px 8px;border-radius:999px;background:#f0f0f6;color:#555b73}
+.ac-mails{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}.ac-part{margin:3px 0 0 44px;font-size:12.5px;color:#5b4700;background:#fffaf0;border-radius:8px;padding:3px 10px}
+@media(max-width:700px){.ac-ok,.ac-p .rg-vide{display:none}.ac-enf{margin-left:8px;padding-left:12px}.ac-enf>*::before{left:-12px;width:10px}}
+.ex-liste .ex-taille{justify-self:end;font-size:12.5px;color:#6b6f86;white-space:nowrap;min-width:52px;text-align:right}
+.c-chatgdb{padding:0;overflow:hidden}.c-chatgdb iframe{display:block;width:100%;height:calc(100dvh - 190px);min-height:420px;border:0}

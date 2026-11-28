@@ -297,6 +297,7 @@ const gestionnaire = {
         return json(200, { ok: true, id: f.spreadsheetId, url: f.spreadsheetUrl, proprietaire: proprio ? "vous" : "compte de service (classeur partagé avec vous)", partage, feuilles: feuillesBase.map(x => ({ nom: x.nom, lignes: x.lignes })) });
       }
       // Lecture de la copie (administrateur) pour la télécharger en .xlsx dans le navigateur : solution qui ne dépend d'aucun droit Google.
+      if (r.etape === "classeur") return json(200, { ok: true, id: env.CLASSEUR_ID });
       if (r.etape === "liste") return json(200, { ok: true, feuilles: feuillesBase.map(x => x.nom) });
       if (r.etape === "lire") {
         const nom = String(r.feuille || ""), debut = Math.max(0, parseInt(r.debut, 10) || 0), PAS = 300;

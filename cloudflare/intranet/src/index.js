@@ -105,13 +105,24 @@ async function pdfDrive(env, chemin) {
 // Miniature de la 1re page d'un document (revue PDF, document Google) : SEULEMENT avec un jeton signé par le serveur d'identité,
 // délivré avec les lignes que la personne a le droit de voir. Aucun identifiant de fichier n'est accepté sans signature valide.
 const deb64u = t => Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
-async function miniature(env, jetonMini, ctx) {
+async function miniature(env, jetonMini, ctx, taille) {
   const [pl, sig] = String(jetonMini).split(".");
   if (!env.MINIATURE_CLE || !pl || !sig || sig.length < 20 || pl.length > 300) return erreur(404, "Miniature inconnue.");
   let payload; try { payload = new TextDecoder().decode(deb64u(pl)); } catch { return erreur(404, "Miniature inconnue."); }
   const k = await crypto.subtle.importKey("raw", enc.encode(env.MINIATURE_CLE), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const attendu = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(payload))))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "").slice(0, 27);
   if (attendu.length !== sig.length || [...attendu].reduce((d, c, i) => d | (c.charCodeAt(0) ^ sig.charCodeAt(i)), 0) !== 0) return erreur(404, "Miniature inconnue.");
+  if (taille) {   // poids et type du fichier (vue liste) : même signature que la miniature, résultat mémorisé 1 jour
+    const cleT = new Request("https://taille.interne/" + encodeURIComponent(payload)), c = caches.default, vu = await c.match(cleT); if (vu) return vu;
+    if (!payload.startsWith("i:")) return erreur(404, "Taille inconnue.");
+    try {
+      const jeton = await jetonGoogle(env, "https://www.googleapis.com/auth/drive.readonly", "");
+      const r = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(payload.slice(2)) + "?supportsAllDrives=true&fields=size,mimeType", { headers: { authorization: "Bearer " + jeton } });
+      if (!r.ok) return erreur(404, "Taille inconnue."); const f = await r.json();
+      const rep = new Response(JSON.stringify({ size: f.size ? +f.size : null, type: f.mimeType || "" }), { headers: { "content-type": "application/json", "cache-control": "private, max-age=86400" } });
+      ctx.waitUntil(c.put(cleT, rep.clone())); return rep;
+    } catch { return erreur(404, "Taille inconnue."); }
+  }
   const cle = new Request("https://mini.interne/" + encodeURIComponent(payload)), cache = caches.default;
   const connue = await cache.match(cle); if (connue) return connue;
   try {
@@ -190,6 +201,7 @@ export default {
 
     if (p.startsWith("/img/") && lecture) return imageDrive(env, p.slice(5), ctx);
     if (p.startsWith("/miniature/") && lecture) { if (s.user.fsggb === false) return erreur(403, "Réservé aux membres."); return miniature(env, p.slice(11), ctx); }
+    if (p.startsWith("/taille/") && lecture) { if (s.user.fsggb === false) return erreur(403, "Réservé aux membres."); return miniature(env, p.slice(8), ctx, true); }
     if (p.startsWith("/fichier/") && lecture) {
       const ROLES = ["adherent", "parent", "chef_unite", "chef_groupe", "equipe_nationale", "admin"];
       if (s.user.fsggb === false || ROLES.indexOf(s.user.role) < ROLES.indexOf("chef_unite")) return erreur(403, "Document réservé aux chefs.");
