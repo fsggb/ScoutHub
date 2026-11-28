@@ -153,6 +153,7 @@ const RUBRIQUES = {
     filtre: (l, rang) => !!l[2] && (String(l[6] || "").toUpperCase() !== "LIMITE" || rang >= ROLES.indexOf("chef_groupe")), sortie: ["menu", "categorie", "titre", "lien", "remarques"] },
   "Revues": { feuille: "Revues", plage: "A2:C1000", min: "chef_unite", cols: ["nom", "numero", "fichier"] },
   "Tutos": { feuille: "Tutos", plage: "A2:F300", min: "chef_unite", cols: ["nom", "type", "lien", "video", "miniature", "description"] },
+  "Formulaires": { feuille: "Formulaires", plage: "A2:D300", min: "chef_unite", cols: ["titre", "lien", "description", "categorie"] },
   "Agenda Fédé": { feuille: "Agenda Fédé", plage: "A2:F500", min: "equipe_nationale", cols: ["tache", "mois", "type", "description", "personne", "faite"] },
   "Lieux de camp": { feuille: "Lieux de camp", plage: "A2:L3000", min: "chef_unite", portee: true, cols: ["groupe", "unite", "annee", "region", "departement", "superficie", "feu", "bois", "eau", "frigos", "abris", "commentaire"] }
 };
@@ -995,8 +996,8 @@ export async function authRoute(req, env, url, json, erreur) {
 }
 
 // Pour les autres routes du Worker, une fois la bascule faite : vérifie un jeton de session /auth/* (remplace verifierJeton).
-export async function quiEstCe(env, token) {
-  const email = await sessionEmail(env, token);
+export async function quiEstCe(env, token, emailForce) {
+  const email = emailForce || await sessionEmail(env, token);
   const u = await effectif(env, email);
   return { e: email, r: normRole(u.role), n: u.name || "", groupe_id: u.groupe_id, unite_id: u.unite_id };
 }

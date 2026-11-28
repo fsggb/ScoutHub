@@ -28,8 +28,15 @@ export { Partage };
 
 const enc = new TextEncoder(), hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
 
-export default {
+const gestionnaire = {
   async fetch(req, env, ctx) {
+    // Filet : une exception non prévue renvoie une réponse JSON avec les en-têtes CORS (sinon le navigateur affiche « serveur injoignable »).
+    try { return await gestionnaire.traiter(req, env, ctx); } catch (e) {
+      const o = req.headers.get("Origin") || "";
+      return new Response(JSON.stringify({ type: "error", ok: false, error: { message: "Erreur du serveur : " + String(e && e.message || e).slice(0, 200) } }), { status: 500, headers: { ...cors(env, o), "content-type": "application/json", "cache-control": "no-store" } });
+    }
+  },
+  async traiter(req, env, ctx) {
     const origine = req.headers.get("Origin") || "", entetes = cors(env, origine), url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: entetes });
     if (req.method === "GET" && url.pathname.startsWith("/direct/")) return direct(req, env, url);
@@ -83,3 +90,4 @@ export default {
   // Déclencheur régulier (toutes les 15 minutes, voir wrangler.jsonc) : lance le workflow « Synchroniser les applications » de ScoutHub.
   async scheduled(event, env, ctx) { ctx.waitUntil(lancerSynchro(env)); }
 };
+export default gestionnaire;

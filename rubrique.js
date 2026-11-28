@@ -22,7 +22,7 @@
   };
   let lignes = [], f1 = "", f2 = "", colonnesApi = [];
   // Contexte de l'explorateur (un seul objet : le dossier ouvert est conservé d'un affichage à l'autre)
-  const ctxObj = { rubrique: nom, chemin: [], rafraichir: () => afficher(), recherche: () => $("rb-q").value.trim(), recharger: () => location.reload() };
+  const ctxObj = { rubrique: nom, chemin: [], sections: nom === "Bibliographie" || nom === "Tutos", accordeon: nom === "Bibliographie", rafraichir: () => afficher(), recherche: () => $("rb-q").value.trim(), recharger: () => location.reload() };
   Object.defineProperty(ctxObj, "colonnes", { get: () => colonnesApi });
   const baseFil = () => [{ label: "Accueil", href: "index.html" }, { label: "Documentation", href: "documentation.html" }];
   const aller = n => { ctxObj.chemin = ctxObj.chemin.slice(0, n); afficher(); ctxObj.fil(); };
@@ -40,6 +40,7 @@
     "Administratif": { filtres: [["menu", "Tous les thèmes"], ["categorie", "Toutes les catégories"]], dessiner: rs => Explorateur.rendre(rs.map(r => ({ brut: r, titre: r.titre, chemin: [r.menu, r.categorie].filter(Boolean), lien: r.lien, desc: r.remarques, mini: surIntranet && r.mini ? "/miniature/" + r.mini : "" })), ctx()) },
     "Revues": { filtres: [["nom", "Toutes les revues"]], dessiner: rs => Explorateur.rendre([...rs].sort((a, b) => (parseInt(b.numero, 10) || 0) - (parseInt(a.numero, 10) || 0)).map(r => ({ brut: r, titre: r.nom + (r.numero ? " n° " + r.numero : ""), chemin: [r.nom].filter(Boolean), fichier: r.fichier, mini: surIntranet && r.mini ? "/miniature/" + r.mini : "" })), ctx()) },
     "Tutos": { filtres: [["type", "Tous les types"]], dessiner: rs => Explorateur.rendre(rs.map(r => ({ brut: r, titre: r.nom, chemin: [r.type].filter(Boolean), video: r.video, lien: r.lien, desc: r.description, miniature: surIntranet && /^appsheet\//i.test(r.miniature || "") ? "/img/" + encChemin(r.miniature) : "" })), ctx()) },
+    "Formulaires": { filtres: [["categorie", "Toutes les catégories"]], dessiner: rs => Explorateur.rendre(rs.map(r => ({ brut: r, titre: r.titre, chemin: [r.categorie].filter(Boolean), lien: r.lien, desc: r.description })), ctxObj) },
     "Agenda Fédé": { filtres: [["type", "Tous les types"], ["personne", "Toutes les personnes"]], dessiner: rs => {
       const z = el("div"); const mois = [...grouper(rs, r => r.mois).entries()].sort((a, b) => ORDRE_MOIS(MOIS(a[0])) - ORDRE_MOIS(MOIS(b[0])));
       for (const [m, items] of mois) z.append(el("section", { className: "rb-groupe" }, el("h2", { textContent: m }), el("div", { className: "rb-liste" }, ...items.map(r => el("div", { className: "rb-ligne" }, el("div", { className: "rb-t" }, el("b", { textContent: r.tache }), el("small", { textContent: r.description })), el("span", {}, el("span", { className: "rb-puce", textContent: r.type || "" }), el("span", { className: "rb-puce", textContent: r.personne || "" }), el("span", { textContent: /^(true|vrai|oui|x|1)$/i.test(r.faite) ? "✓ faite" : "○ à faire" })))))));

@@ -26,10 +26,11 @@
   for (const [nom, titre] of CARTES) {
     const vivante = ok.has(nom);
     if (!vivante && !(nom === "Formulaires" && ok.size)) continue;   // une carte n'existe que si elle concerne la personne
-    const carte = document.createElement(vivante ? "a" : "div"); carte.className = "dash-card" + (vivante ? "" : " a-venir");
-    if (vivante) carte.href = "registre.html?f=" + encodeURIComponent(nom);
+    const lien = nom === "Formulaires" ? "rubrique.html?r=Formulaires" : vivante ? "registre.html?f=" + encodeURIComponent(nom) : "";
+    const carte = document.createElement(lien ? "a" : "div"); carte.className = "dash-card" + (lien ? "" : " a-venir");
+    if (lien) carte.href = lien;
     const lib = document.createElement("span"); lib.className = "tile-label";
-    lib.append(Object.assign(document.createElement("strong"), { textContent: titre }), Object.assign(document.createElement("span"), { className: "desc", textContent: vivante ? portee : "Bientôt disponible" }));
+    lib.append(Object.assign(document.createElement("strong"), { textContent: titre }), Object.assign(document.createElement("span"), { className: "desc", textContent: nom === "Formulaires" ? "Liens des formulaires" : vivante ? portee : "Bientôt disponible" }));
     carte.append(lib); zone.append(carte); Hub.fondCarte(carte, images[titre.replace(/’/g, "'").toLowerCase()] || images[titre.toLowerCase()]);
   }
 })();
