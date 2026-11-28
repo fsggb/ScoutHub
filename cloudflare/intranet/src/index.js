@@ -133,7 +133,7 @@ async function miniature(env, jetonMini, ctx) {
 }
 
 // Petite vignette du logo de la fédération dans un coin de chaque application servie par l'intranet (clic = retour au portail).
-const VIGNETTE = '<a id="fsggb-vignette" href="/index.html" title="Retour à ScoutHub" aria-label="Retour à ScoutHub" style="all:initial;position:fixed;left:10px;bottom:10px;z-index:2147483000;width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,7,97,.35);display:grid;place-items:center;cursor:pointer;opacity:.88"><img src="/assets/fsggb.png" alt="" style="width:22px;height:22px;object-fit:contain;display:block"></a>';
+const VIGNETTE = '<a id="fsggb-vignette" href="/index.html" title="Retour à ScoutHub" aria-label="Retour à ScoutHub" style="all:initial;position:fixed;left:10px;bottom:10px;z-index:2147483000;width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,7,97,.35);display:grid;place-items:center;cursor:pointer;opacity:.88"><img src="/assets/fsggb.png" alt="" style="width:22px;height:22px;object-fit:contain;display:block"></a><script>if(top!==self){var v=document.getElementById("fsggb-vignette");if(v)v.remove()}</script>';
 function avecVignette(rep) {
   if (!/text\/html/i.test(rep.headers.get("content-type") || "")) return rep;
   return new HTMLRewriter().on("body", { element(e) { e.append(VIGNETTE, { html: true }); } }).transform(rep);
@@ -218,7 +218,8 @@ export default {
     if (FICHIERS[cle]) return fichier(cle, true, req);
     // Pas une page de ScoutHub (Word/, Excel/, …) : relayé depuis la production, SANS le cookie ni aucun en-tête de session.
     const propre = new Headers(); for (const h of ["accept", "accept-language", "user-agent", "range"]) { const v = req.headers.get(h); if (v) propre.set(h, v); }
-    const r = await fetch(PROD + cle + url.search, { method: req.method, headers: propre, redirect: "follow" });
+    const appExt = /^(ScoutMap|CathIA|ScoutDraft|ScoutCAD)\//.test(cle);   // applications publiées seules sur GitHub Pages : servies sous le même site
+    const r = await fetch((appExt ? "https://fsggb.github.io/" : PROD) + cle + url.search, { method: req.method, headers: propre, redirect: "follow" });
     const h = new Headers(r.headers); h.delete("set-cookie"); h.set("cache-control", "private, no-store"); for (const [k, v] of Object.entries(SECURITE)) h.set(k, v);
     return avecVignette(new Response(r.body, { status: r.status, headers: h }));
   }

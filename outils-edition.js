@@ -15,13 +15,19 @@
     let t = document.getElementById("oe-toast"); if (!t) { t = el("div", { id: "oe-toast", role: "status" }); document.body.append(t); }
     t.textContent = txt; t.className = erreur ? "erreur" : ""; t.hidden = !txt; clearTimeout(t._h); if (txt && !erreur) t._h = setTimeout(() => { t.hidden = true; }, 2200);
   }
-  const planifier = () => { clearTimeout(minuteur); etat("Enregistrement…"); minuteur = setTimeout(enregistrer, 700); };
-  async function enregistrer() {
+  const planifier = () => { if (precedent === null) precedent = window._dispoAvant || instantane(); clearTimeout(minuteur); etat("Enregistrement…"); minuteur = setTimeout(enregistrer, 700); };
+  // Instantané de la disposition (pour annuler / rétablir une réorganisation)
+  const instantane = () => JSON.stringify({ s: m().sections.map(x => ({ ...x })), a: m().apps.map(x => ({ id: x.id, section: x.section, nom: x.nom, desc: x.desc })) });
+  let precedent = null;
+  const restaurer = async inst => { const o = JSON.parse(inst), mm = m(); mm.sections = o.s; const ordre = new Map(o.a.map((x, i) => [x.id, i])); mm.apps.forEach(x => { const y = o.a.find(z => z.id === x.id); if (y) { x.section = y.section; x.nom = y.nom; x.desc = y.desc; } }); mm.apps.sort((p, q) => (ordre.get(p.id) ?? 999) - (ordre.get(q.id) ?? 999)); rendre(); await enregistrer(true); };
+  async function enregistrer(sansHistorique) {
     const mm = m(), items = [], rangs = new Map();
     mm.sections.forEach((s, i) => { if (!rangs.has(s.ligne)) rangs.set(s.ligne, "r" + (rangs.size + 1)); items.push({ cle: "s:" + s.id, nom: s.titre, section: rangs.get(s.ligne), ordre: i }); });
     supprimees.forEach(id => items.push({ cle: "s:" + id, nom: "", section: "supprimee", ordre: 999 }));
     mm.sections.forEach(s => mm.apps.filter(a => a.section === s.id).forEach((a, i) => items.push({ cle: a.cle || "a:" + String(a.id).toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 100), nom: a.nom, description: a.desc, section: s.id, ordre: i })));
-    try { const rep = await Hub.call("outilsDisposer", { items }); if (rep.avertissement) etat(rep.avertissement, true); else etat("Enregistré ✓"); try { localStorage.removeItem("scouthub.portail.vue"); } catch {} }
+    try { const rep = await Hub.call("outilsDisposer", { items }); if (rep.avertissement) etat(rep.avertissement, true); else etat("Enregistré ✓");
+      if (!sansHistorique && precedent) { const avant = precedent, apres = instantane(); Hub.enregistrerAction({ libelle: "réorganisation des outils", annuler: () => restaurer(avant), refaire: () => restaurer(apres) }); }
+      precedent = instantane(); try { localStorage.removeItem("scouthub.portail.vue"); } catch {} }
     catch (e) { etat("Non enregistré : " + e.message, true); }
   }
 
@@ -49,7 +55,7 @@
   const zoneSection = (e, sec) => { const r = sec.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; return x < 0.25 ? "gauche" : x > 0.75 ? "droite" : y < 0.5 ? "haut" : "bas"; };
 
   function installer(zone, rerendre) {
-    rendre = rerendre; if (zone._ok) return; zone._ok = true;
+    rendre = rerendre; if (zone._ok) return; zone._ok = true; precedent = instantane();
     zone.addEventListener("dragstart", e => {
       const t = e.target.closest && e.target.closest("[data-app]"), h = e.target.closest && e.target.closest("[data-titre]");
       if (t) drag = { type: "app", id: t.dataset.app }; else if (h) drag = { type: "sec", id: h.dataset.titre }; else return;
@@ -128,7 +134,9 @@
     const fermer = () => { dlg.close(); dlg.remove(); }; non.onclick = fermer; dlg.addEventListener("cancel", () => dlg.remove());
     f.onsubmit = async ev => {
       ev.preventDefault(); ok.disabled = true; statut.textContent = "Enregistrement…";
-      try { const rep = await Hub.call("outilModifier", { cle, nom: nom[1].value, description: desc[1].value, url: adr[1].value, image: img[1].value, publique: pub.value, masque: masque.checked }); fermer(); await Portail.refresh(rerendre); rerendre(); if (rep.avertissement) alert(rep.avertissement); else etat("Enregistré ✓"); }
+      try { const rep = await Hub.call("outilModifier", { cle, nom: nom[1].value, description: desc[1].value, url: adr[1].value, image: img[1].value, publique: pub.value, masque: masque.checked });
+        { const apres = { nom: nom[1].value, description: desc[1].value, url: adr[1].value, image: img[1].value, publique: pub.value, masque: masque.checked }, avant = { nom: a.nom, description: a.desc || "", url: a.url || "", image: imageBrute, publique: "", masque: !!a.masque };
+          Hub.enregistrerAction({ libelle: "modification de « " + avant.nom + " »", annuler: async () => { await Hub.call("outilModifier", { cle, ...avant }); await Portail.refresh(rerendre); rerendre(); }, refaire: async () => { await Hub.call("outilModifier", { cle, ...apres }); await Portail.refresh(rerendre); rerendre(); } }); } fermer(); await Portail.refresh(rerendre); rerendre(); if (rep.avertissement) alert(rep.avertissement); else etat("Enregistré ✓"); }
       catch (e) { statut.textContent = e.message; statut.classList.add("error"); ok.disabled = false; }
     };
   }

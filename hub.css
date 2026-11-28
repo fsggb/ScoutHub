@@ -316,3 +316,13 @@ body:has(.tb-edition.actif) #apps{outline:2px dashed #c9a22788;outline-offset:6p
 .group-row.cote{grid-template-columns:repeat(var(--n),minmax(260px,340px));justify-content:start}
 .group-row.cote .app-group{max-width:340px}
 .pa-fini{opacity:.55}.user-list li small{margin-left:4px}
+
+/* ChatGDB intégré comme onglet : le cadre occupe toute la hauteur disponible */
+.cadre-page{padding-bottom:0}.cadre-outils{display:flex;justify-content:flex-end;margin:0 0 6px}
+.cadre-chatgdb{display:block;width:100%;height:calc(100vh - 150px);min-height:420px;border:1px solid #e7e4dc;border-radius:12px;background:#fff}
+@media(max-width:879px){.cadre-chatgdb{height:calc(100vh - 170px)}}
+
+.ac-stats{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}.ac-stats .stat{min-width:96px}
+.ac-filtres{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0 10px}.ac-filtres select{padding:7px 10px;border:1px solid #cfcabd;border-radius:10px;font:inherit}.ac-case{display:flex;gap:6px;align-items:center;font-size:14px}
+tr.ac-groupe-ligne td{background:#f3f3fb;font-weight:700;color:#000761;padding:8px 12px}.ac-indent{padding-left:28px!important;position:relative}tr.ac-assistant td:first-child{border-left:3px solid #c9a227}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

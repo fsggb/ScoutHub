@@ -139,3 +139,6 @@ CREATE TABLE IF NOT EXISTS dispo_attente (cle TEXT PRIMARY KEY, nom TEXT NOT NUL
 
 -- Préférences de la personne (suivent le compte)
 CREATE TABLE IF NOT EXISTS prefs (email TEXT NOT NULL, cle TEXT NOT NULL, valeur TEXT NOT NULL, maj INTEGER NOT NULL, PRIMARY KEY (email, cle));
+
+-- Journal des actions (administration, partages)
+CREATE TABLE IF NOT EXISTS actions (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, email TEXT NOT NULL, type TEXT NOT NULL, detail TEXT NOT NULL);

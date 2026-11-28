@@ -44,11 +44,15 @@
   }
   // La feuille « Outils » pilote toute la grille (outils, sections, ordre, rangées, images, visibilité) : le modèle est construit
   // uniquement à partir d'elle. config.js ne sert plus qu'aux visiteurs sans compte et de secours si la feuille est illisible.
+  // Sur l'intranet, les applications hébergées sur GitHub Pages sont servies par le même site (même connexion, même panneau ChatGDB).
+  const RELAYEES = /^https:\/\/fsggb\.github\.io\/(ScoutMap|CathIA|ScoutDraft|ScoutCAD|ChatGDB)\//;
+  const surIntranet = () => !!window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET;
+  const reecrire = u => surIntranet() ? String(u).replace(RELAYEES, "$1/") : u;
   function modelePilote(outils, layout) {
     const secs = (layout.sections || []).slice().sort((a, b) => (a.ordre || 0) - (b.ordre || 0)).map(x => ({ id: x.id, titre: x.titre, haut: false, ligne: x.ligne || "r-" + x.id, ordre: x.ordre }));
     const img = t => t.image && /^assets\/icons\/[\w.\-]{1,60}$/.test(t.image) ? t.image : (t.image && /^images\//i.test(t.image) && window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET) ? "/img/" + t.image.split("/").map(encodeURIComponent).join("/") : (t.image && /^https:\/\//i.test(t.image) && safeIcon(t.image)) ? t.image : "assets/fsggb.png";
     const rang = id => { const i = secs.findIndex(x => x.id === id); return i < 0 ? 999 : i; };
-    const apps = outils.filter(t => safeUrl(t.lien)).map(t => ({ id: slug(t.nom), section: secs.some(x => x.id === t.section) ? t.section : (secs[0] || {}).id, nom: String(t.nom).slice(0, 40), desc: String(t.desc || "").slice(0, 140), url: t.lien, icone: img(t), crop: !!t.crop, featured: !!t.featured, masque: !!t.masque, protege: false, role: "", local: !!t.local, admin: false, sso: "", dyn: true, cle: t.cle, ordre: t.ordre }))
+    const apps = outils.filter(t => safeUrl(t.lien)).map(t => ({ id: slug(t.nom), section: secs.some(x => x.id === t.section) ? t.section : (secs[0] || {}).id, nom: String(t.nom).slice(0, 40), desc: String(t.desc || "").slice(0, 140), url: reecrire(t.lien), icone: img(t), crop: !!t.crop, featured: !!t.featured, masque: !!t.masque, protege: false, role: "", local: !!t.local || (surIntranet() && RELAYEES.test(t.lien)), admin: false, sso: "", dyn: true, cle: t.cle, ordre: t.ordre }))
       .sort((a, b) => rang(a.section) - rang(b.section) || (a.ordre || 0) - (b.ordre || 0));
     return { v: 1, sections: secs, apps, pilote: true };
   }

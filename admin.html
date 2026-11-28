@@ -14,8 +14,8 @@
   <header class="topbar" id="bar"></header>
   <main class="shell" id="main" hidden>
     <h1>Administration</h1><p class="muted">Comptes, affichage du portail et données de la fédération · <a href="https://fsggb.github.io/ChatGDB/laboratoire.html">Laboratoire ChatGDB</a></p>
-    <div class="atabs" role="tablist"><button type="button" role="tab" id="tb-comptes" aria-selected="true">Comptes</button><button type="button" role="tab" id="tb-acces" aria-selected="false">Accès de la fédération</button><button type="button" role="tab" id="tb-donnees" aria-selected="false">Données</button><button type="button" role="tab" id="tb-simulation" aria-selected="false">Simulation</button><button type="button" role="tab" id="tb-textes" aria-selected="false">Textes modifiés</button></div>
-    <div id="tab-comptes">
+    <div class="atabs" role="tablist"><button type="button" role="tab" id="tb-comptes" aria-selected="false" hidden>Comptes</button><button type="button" role="tab" id="tb-acces" aria-selected="false">Accès de la fédération</button><button type="button" role="tab" id="tb-donnees" aria-selected="false">Données</button><button type="button" role="tab" id="tb-simulation" aria-selected="false" hidden>Simulation</button><button type="button" role="tab" id="tb-textes" aria-selected="false">Historique</button></div>
+    <div id="tab-comptes" hidden>
     <div class="home-head">
       <div><h2>Comptes utilisateurs</h2></div>
       <input id="filter" class="search" type="search" placeholder="Filtrer par adresse…" aria-label="Filtrer les comptes" autocomplete="off">
@@ -35,8 +35,10 @@
     <div id="tab-acces" hidden>
       <div class="home-head"><div><h2>Accès de la fédération</h2><p class="muted">Tous les comptes connus : chefs de la feuille « Groupes et unités », assistants, comptes ouverts. Cliquez sur une ligne pour voir tout ce à quoi la personne a droit.</p></div>
         <div class="pt-actions"><input id="ac-filtre" class="search" type="search" placeholder="Rechercher une adresse, un groupe…" aria-label="Rechercher un compte"></div></div>
+      <div id="ac-stats" class="ac-stats" aria-label="Statistiques"></div>
+      <div class="ac-filtres"><select id="ac-role" aria-label="Filtrer par profil"><option value="">Tous les profils</option></select><select id="ac-groupe" aria-label="Filtrer par groupe"><option value="">Tous les groupes</option></select><label class="ac-case"><input id="ac-regrouper" type="checkbox"> Regrouper par groupe</label></div>
       <p id="ac-etat" class="status" role="status"></p>
-      <div class="table-wrap"><table class="users"><thead><tr><th>Adresse</th><th>Rôle</th><th>Groupe</th><th>Unité</th><th>Origine</th></tr></thead><tbody id="ac-body"></tbody></table></div>
+      <div class="table-wrap"><table class="users"><thead><tr><th data-tri="email" tabindex="0">Adresse</th><th data-tri="role" tabindex="0">Profil</th><th data-tri="groupe" tabindex="0">Groupe</th><th data-tri="unite" tabindex="0">Unité</th><th data-tri="origine" tabindex="0">Origine</th></tr></thead><tbody id="ac-body"></tbody></table></div>
       <dialog id="ac-fiche" class="entree-dlg"><div id="ac-fiche-corps"></div><div class="dlg-actions"><button type="button" class="ghost" id="ac-fermer">Fermer</button></div></dialog>
     </div>
     <div id="tab-donnees" hidden>
@@ -49,6 +51,8 @@
     </div>
 
     <div id="tab-textes" hidden>
+      <div class="home-head"><div><h2>Historique des modifications</h2><p class="muted">Qui a changé quoi (textes, outils, disposition, partages). Les 300 dernières actions.</p></div></div>
+      <div class="table-wrap"><table class="users"><thead><tr><th>Date</th><th>Qui</th><th>Action</th><th>Détail</th></tr></thead><tbody id="jr-body"></tbody></table></div>
       <div class="home-head"><div><h2>Textes modifiés</h2><p class="muted">Les textes que vous avez changés par double-clic (boutons de l’accueil, rubriques, documentation). Ils sont rangés dans l’onglet « Textes » du classeur.</p></div></div>
       <p id="tx-etat" class="status" role="status"></p>
       <div class="table-wrap"><table class="users"><thead><tr><th>Texte d’origine</th><th>Texte affiché</th><th class="right">Action</th></tr></thead><tbody id="tx-body"></tbody></table></div>

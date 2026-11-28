@@ -21,19 +21,45 @@
   $("tb-simulation").onclick = () => onglet("simulation");
   $("tb-textes").onclick = () => onglet("textes");
   $("tb-acces").onclick = () => onglet("acces");
-  // Accès de la fédération : tous les comptes, puis la fiche détaillée de la personne choisie.
-  let comptesFede = null;
+  // Accès de la fédération : tous les comptes (une ligne par personne), filtres, tri, regroupement par groupe, statistiques, puis la fiche détaillée.
+  let comptesFede = null, statsFede = null, tri = { cle: "email", sens: 1 };
   async function acces() {
-    const corps = $("ac-body"); if (!comptesFede) { say($("ac-etat"), "Chargement…"); try { comptesFede = (await Hub.call("adminComptes")).comptes; } catch (e) { say($("ac-etat"), e.message, true); return; } }
-    const q = $("ac-filtre").value.trim().toLowerCase(); corps.textContent = "";
-    const vus = comptesFede.filter(c => !q || [c.email, c.groupe, c.unite, c.nom, c.origine].join(" ").toLowerCase().includes(q));
-    say($("ac-etat"), vus.length + " compte" + (vus.length > 1 ? "s" : "") + (q ? " affiché" + (vus.length > 1 ? "s" : "") : ""));
-    vus.slice(0, 600).forEach(c => {
-      const tr = document.createElement("tr"); tr.tabIndex = 0; tr.className = "cliquable";
-      [c.email, Hub.ROLE_LABELS[c.role] || c.role, c.groupe || "—", c.unite || "—", c.origine || ""].forEach(t => tr.append(Object.assign(document.createElement("td"), { textContent: t })));
+    const corps = $("ac-body");
+    if (!comptesFede) { say($("ac-etat"), "Chargement…"); try { const o = await Hub.call("adminComptes"); comptesFede = o.comptes; statsFede = o.stats; } catch (e) { say($("ac-etat"), e.message, true); return; } initFiltres(); }
+    const q = $("ac-filtre").value.trim().toLowerCase(), fr = $("ac-role").value, fg = $("ac-groupe").value, regroupe = $("ac-regrouper").checked;
+    corps.textContent = "";
+    const rang = r => Hub.ROLE_ORDER.indexOf(r);
+    const vus = comptesFede.filter(c => (!q || [c.email, c.adresses.join(" "), c.groupe, c.unite, c.nom, c.origine].join(" ").toLowerCase().includes(q)) && (!fr || c.role === fr) && (!fg || c.groupe === fg))
+      .sort((a, b) => (regroupe ? (a.groupe || "~").localeCompare(b.groupe || "~", "fr") || (a.unite || "").localeCompare(b.unite || "", "fr") : 0) || (tri.cle === "role" ? rang(b.role) - rang(a.role) : String(a[tri.cle] || "").localeCompare(String(b[tri.cle] || ""), "fr")) * tri.sens);
+    say($("ac-etat"), vus.length + " personne" + (vus.length > 1 ? "s" : ""));
+    let courant = null;
+    vus.slice(0, 800).forEach(c => {
+      if (regroupe && c.groupe !== courant) { courant = c.groupe; const t = document.createElement("tr"); t.className = "ac-groupe-ligne"; t.append(Object.assign(document.createElement("td"), { colSpan: 5, textContent: courant || "Sans groupe" })); corps.append(t); }
+      const tr = document.createElement("tr"); tr.tabIndex = 0; tr.className = "cliquable" + (c.assistant ? " ac-assistant" : "");
+      const adr = c.email + (c.adresses.length > 1 ? "  (+" + (c.adresses.length - 1) + " adresse" + (c.adresses.length > 2 ? "s" : "") + ")" : "");
+      [adr, Hub.ROLE_LABELS[c.role] || c.role, c.groupe || "—", c.unite || "—", c.origine || ""].forEach((t, k) => tr.append(Object.assign(document.createElement("td"), { textContent: t, className: k === 0 && regroupe && c.assistant ? "ac-indent" : "" })));
       tr.onclick = () => fiche(c.email); tr.onkeydown = e => { if (e.key === "Enter") fiche(c.email); };
+      tr.oncontextmenu = ev => { ev.preventDefault(); menuCompte(ev, c); };
       corps.append(tr);
     });
+  }
+  function initFiltres() {
+    const s = statsFede, el = (t, p, ...k) => { const n = Object.assign(document.createElement(t), p || {}); n.append(...k); return n; };
+    const bar = $("ac-stats"); bar.textContent = "";
+    [["Personnes", s.total], ["Comptes ouverts", s.ouverts], ["Partages actifs", s.partages], ...Hub.ROLE_ORDER.slice().reverse().filter(r => s.parRole[r]).map(r => [Hub.ROLE_LABELS[r], s.parRole[r]])].forEach(([k, v]) => bar.append(el("div", { className: "stat" }, el("b", { textContent: v }), el("span", { textContent: k }))));
+    Hub.ROLE_ORDER.slice().reverse().forEach(r => { if (s.parRole[r]) $("ac-role").append(el("option", { value: r, textContent: Hub.ROLE_LABELS[r] })); });
+    [...new Set(comptesFede.map(c => c.groupe).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr")).forEach(g => $("ac-groupe").append(el("option", { value: g, textContent: g })));
+    $("ac-role").onchange = $("ac-groupe").onchange = $("ac-regrouper").onchange = acces;
+    document.querySelectorAll("#tab-acces th[data-tri]").forEach(th => { const go = () => { tri = { cle: th.dataset.tri, sens: tri.cle === th.dataset.tri ? -tri.sens : 1 }; acces(); }; th.onclick = go; th.onkeydown = e => { if (e.key === "Enter") go(); }; th.style.cursor = "pointer"; });
+  }
+  function menuCompte(ev, c) {
+    document.querySelectorAll(".ctx-menu").forEach(n => n.remove());
+    const m = document.createElement("div"); m.className = "ctx-menu"; m.setAttribute("role", "menu");
+    const action = (txt, fn) => { const b = Object.assign(document.createElement("button"), { type: "button", textContent: txt }); b.setAttribute("role", "menuitem"); b.onclick = () => { m.remove(); fn(); }; m.append(b); };
+    action("Ouvrir la fiche", () => fiche(c.email)); action("Voir le site comme cette personne", () => Hub.simulerComme(c.email)); action("Copier l’adresse", () => { try { navigator.clipboard.writeText(c.email); } catch {} });
+    document.body.append(m); m.style.left = Math.min(ev.clientX, innerWidth - m.offsetWidth - 8) + "px"; m.style.top = Math.min(ev.clientY, innerHeight - m.offsetHeight - 8) + "px";
+    const fermer = e => { if (!m.contains(e.target) || e.type === "keydown") { m.remove(); removeEventListener("click", fermer, true); removeEventListener("keydown", fermer, true); } };
+    setTimeout(() => { addEventListener("click", fermer, true); addEventListener("keydown", fermer, true); }, 0);
   }
   async function fiche(email) {
     const z = $("ac-fiche-corps"); z.textContent = "Chargement…"; $("ac-fiche").showModal();
@@ -43,17 +69,29 @@
       z.textContent = "";
       z.append(el("h2", { textContent: c.nom || c.email }), el("p", { className: "muted", textContent: c.email }),
         el("dl", { className: "facts" }, ...[["Rôle", Hub.ROLE_LABELS[c.role] || c.role], ["Groupe", c.groupe || "—"], ["Unité", c.unite || "—"], ["Origine de l’accès", c.origine || "—"], ["Compte", c.connu ? (c.google ? "Ouvert (Google)" : "Ouvert (code par e-mail)") + (c.cree ? ", le " + new Date(c.cree).toLocaleDateString("fr-FR") : "") : "Jamais connecté"]].map(([k, v]) => el("div", {}, el("dt", { textContent: k }), el("dd", { textContent: v })))),
-        el("h3", { textContent: "Données d’inscription" }), el("p", { textContent: a.donnees }),
+        ...(c.adresses && c.adresses.length > 1 ? [el("h3", { textContent: "Adresses de cette personne" }), liste(c.adresses)] : []), el("h3", { textContent: "Données d’inscription" }), el("p", { textContent: a.donnees }),
         el("h3", { textContent: "Documentation" }), liste(a.documentation),
         el("h3", { textContent: "Outils visibles (" + a.outils.length + ")" }), liste(a.outils),
         ...(a.assistants.length ? [el("h3", { textContent: "Assistants" }), liste(a.assistants.map(x => x.nom ? x.nom + " — " + x.mail : x.mail))] : []));
       const voir = el("button", { type: "button", className: "ghost", textContent: "Voir le site comme cette personne" }); voir.onclick = () => { $("ac-fiche").close(); Hub.simulerComme(c.email); };
       z.append(voir);
+      // Profil et suppression du compte (ancien onglet « Comptes ») : seulement pour un compte ouvert qui n'est pas administrateur protégé.
+      if (c.connu && !(c.role === "admin" && ["jb.combet@fsggb.fr", "president@fsggb.fr", "service-informatique@fsggb.fr"].includes(c.email))) {
+        const sel = el("select", { className: "role-select", ariaLabel: "Profil" }); Hub.ROLE_ORDER.forEach(r => sel.append(el("option", { value: r, textContent: Hub.ROLE_LABELS[r], selected: r === c.role })));
+        sel.onchange = async () => { try { await Hub.call("adminSetRole", { email: c.email, role: sel.value }); comptesFede = null; say($("ac-etat"), "Profil mis à jour."); } catch (e) { alert(e.message); sel.value = c.role; } };
+        const sup = el("button", { type: "button", className: "text-danger", textContent: "Supprimer ce compte" }); sup.onclick = async () => { if (!confirm("Supprimer le compte " + c.email + " ?")) return; try { await Hub.call("adminDelete", { email: c.email }); $("ac-fiche").close(); comptesFede = null; acces(); } catch (e) { alert(e.message); } };
+        z.append(el("h3", { textContent: "Profil du compte" }), sel, el("p", {}, sup));
+      }
     } catch (e) { z.textContent = e.message; }
   }
   $("ac-fermer").onclick = () => $("ac-fiche").close(); $("ac-filtre").addEventListener("input", acces);
   // Registre des textes modifiés : lecture, et « Rétablir » pour revenir au texte d'origine.
   async function textes() {
+    try {
+      const j = await Hub.call("journal"), LIB = { texte: "Texte modifié", outil: "Outil modifié", disposition: "Réorganisation", "partage+": "Accès partagé", "partage-": "Accès retiré" };
+      const jb = $("jr-body"); jb.textContent = "";
+      j.actions.forEach(x => { let d = {}; try { d = JSON.parse(x.detail); } catch {} const tr = document.createElement("tr"); [new Date(x.ts).toLocaleString("fr-FR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }), x.email, LIB[x.type] || x.type, Object.entries(d).filter(([, v]) => v !== "" && v !== undefined).map(([k, v]) => k + " : " + v).join(" · ").slice(0, 160)].forEach(t => tr.append(Object.assign(document.createElement("td"), { textContent: t }))); jb.append(tr); });
+    } catch { /* journal indisponible */ }
     const corps = $("tx-body"); say($("tx-etat"), "Chargement…");
     try {
       const o = await Hub.call("textes"); corps.textContent = "";
@@ -94,11 +132,18 @@
     const b = $("dn-export"), etat = $("dn-export-etat"); b.disabled = true;
     try {
       say(etat, "Création du classeur…");
-      const c = await api("/donnees/export", { etape: "creer" }); let total = 0; const sommeLignes = c.feuilles.reduce((t, f) => t + f.lignes, 0);
+      let cible = ""; let c;
+      try { c = await api("/donnees/export", { etape: "creer" }); }
+      catch (e0) {
+        if (!/classeur vide|Google refuse/.test(e0.message)) throw e0;
+        cible = prompt(e0.message + "\n\nLien du classeur vide partagé avec le compte de service :") || ""; if (!cible) { say(etat, e0.message, true); return; }
+        c = await api("/donnees/export", { etape: "creer", cible });
+      } let total = 0; const sommeLignes = c.feuilles.reduce((t, f) => t + f.lignes, 0);
       for (const f of c.feuilles) {
         let debut = 0;
         while (debut !== null) { const o = await api("/donnees/export", { etape: "ecrire", id: c.id, feuille: f.nom, debut }); total += o.fait; debut = o.suivant; say(etat, "Export de « " + f.nom + " »… " + total.toLocaleString("fr-FR") + " / " + sommeLignes.toLocaleString("fr-FR") + " lignes"); }
       }
+      try { window.open(c.url, "_blank", "noopener"); } catch {}
       etat.textContent = ""; etat.append("Export terminé (" + total.toLocaleString("fr-FR") + " lignes) : ", Object.assign(document.createElement("a"), { href: c.url, target: "_blank", rel: "noopener", textContent: "ouvrir le classeur dans Google Drive" }), c.partage && c.partage !== "oui" && c.partage !== "" ? " (partage : " + c.partage + ")" : "", ". Propriétaire : " + c.proprietaire + ".");
     } catch (e) { say(etat, "Export impossible : " + e.message, true); } finally { b.disabled = false; }
   };
@@ -130,4 +175,5 @@
     try { await Hub.simulerComme($("sim-adresse").value); location.href = "index.html"; }
     catch (e) { say($("sim-etat"), e.message, true); }
   };
+  onglet("acces");
 })();

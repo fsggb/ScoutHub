@@ -14,7 +14,7 @@ window.SCOUTHUB_GOOGLE_CLIENT_ID = "746804418411-qp582kgsv182ljo33vs0hh3dbcu75ki
 // et une par semaine. Les valeurs sont des points de départ à ajuster ; voir ChatGDB/docs/projet-chatgdb.md.
 window.SCOUTHUB_CHATGDB = {
   live: false,
-  windowHours: 5, windowCredits: 30, weekCredits: 60,
+  windowHours: 5, windowCredits: 60, weekCredits: 120,
   // Crédits gagnés en utilisant les outils : 1 crédit par tranche de 5 minutes d'activité réelle, plafonné par semaine.
   earn: { minutes: 5, credits: 1, weekCap: 40 }
 };
@@ -31,7 +31,7 @@ window.SCOUTHUB_DONNEES_API = "https://donnees.fsggb.workers.dev";
 window.SCOUTHUB_CHAT_API = "https://scouthub.fsggb.workers.dev";   // ChatGDB sans Apps Script (crédits, paramètres de conversation)
 // Applications proposées dans le portail : une seule entrée par application, sous son nom d’origine.
 (() => {
-const O = "https://fsggb.github.io/";
+const O = location.hostname === "intranet.fsggb.workers.dev" ? "" : "https://fsggb.github.io/";   // sur l'intranet : mêmes pages, même connexion
 window.SCOUTHUB_APPS = [
   // Outils de l'ancien intranet (feuille « Outils » de la base de données), en premier : un seul grand lanceur
   // d'applications, pas deux (ces outils vivent dans la même grille que Word/ChatGDB/etc., pas dans un bloc à
@@ -46,7 +46,6 @@ window.SCOUTHUB_APPS = [
   // ChatGDB se publie seul (son propre workflow) : url absolue vers https://fsggb.github.io/ChatGDB/, même domaine que
   // ScoutHub donc même connexion. « local » reste vrai : même origine, le partage du jeton fonctionne pareil.
   { group: "Assistant", featured: true, name: "ChatGDB", desc: "L’assistant IA de la fédération", url: O + "ChatGDB/", icon: "assets/icons/ChatGDB.png", protege: true, local: true },
-  { group: "Assistant", name: "Laboratoire", desc: "Essais de modèles, dictée, voix et recherche (administrateur)", url: O + "ChatGDB/laboratoire.html", icon: "assets/icons/Laboratoire.svg", protege: true, local: true, admin: true },
   { group: "Vie spirituelle", featured: true, name: "Divinum Officium", desc: "La messe et le bréviaire en latin, jour par jour (rubriques de 1960)", url: "DivinumOfficium/", icon: "assets/icons/DivinumOfficium.svg", local: true },
   { group: "Boutique", featured: true, name: "Boutique GDB", desc: "Uniformes, insignes et accessoires scouts", url: "https://boutique.fsggb.fr/", icon: "assets/icons/Boutique.svg" },
   { group: "Ressources et aide", name: "Aide", desc: "Un souci avec une application ? Écrire au service informatique", url: "aide.html", icon: "assets/icons/Aide.svg", protege: true, local: true },

@@ -6,7 +6,6 @@
 //   /auth/*                          auth.js             Identité et sessions (Google, code e-mail, admin)
 //   /chat, /credits, /claude/modeles, /dictee
 //                                    chatgdb.js           Relais Claude, crédits, dictée vocale pour tous
-//   /ia/*                            laboratoire.js       Modèles Workers AI gratuits (administrateur)
 //   /fiches/*                        fiches.js            Brouillons de connaissances (ChatGDB → GitHub → admin)
 //   /ign/*, /scan25/*                cartes.js            Relais des tuiles IGN (ScoutMap)
 //   /lien                            liens.js             Liens courts Google Maps
@@ -17,7 +16,6 @@
 import { authRoute } from "./auth.js";
 import { cors } from "./commun.js";
 import { verifierJeton, famille, ADMIN_SEUL, PRIX_FAMILLE, MAX_JETONS, dernieresVersions, etatCredits, enregistrer, cleClaude, entetesClaude, dicteeServeur } from "./chatgdb.js";
-import { laboratoire } from "./laboratoire.js";
 import { fiches } from "./fiches.js";
 import { tuileIgn } from "./cartes.js";
 import { lienCourt } from "./liens.js";
@@ -50,7 +48,6 @@ export default {
     const admin = qui.r === "admin";
 
     if (url.pathname === "/dictee") return dicteeServeur(req, env, qui, admin, json, erreur);
-    if (url.pathname.startsWith("/ia/")) return admin ? laboratoire(req, env, url, json, erreur) : erreur(403, "Réservé à l'administrateur.");
     if (url.pathname.startsWith("/fiches/")) return admin ? fiches(req, env, url, qui, json, erreur) : erreur(403, "Réservé à l'administrateur.");
     if (url.pathname === "/claude/modeles") { const d = await dernieresVersions(env) || {}; return json(200, { ok: true, modeles: Object.entries(d).filter(([f]) => admin || !ADMIN_SEUL.has(f)).map(([f, m]) => ({ famille: f, id: m.id, nom: m.nom, prix: PRIX_FAMILLE[f] })) }); }
     if (url.pathname === "/credits") return json(200, { ok: true, ...(await etatCredits(env, qui)) });
