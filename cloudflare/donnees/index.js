@@ -200,6 +200,50 @@ export default {
       }
       return json(200, { ok: true, feuilles: results, configurees: Object.keys(FEUILLES) });
     }
+    // Export : une copie EXACTE de ce que contient le serveur, déposée dans le Drive de l'administrateur sous forme de classeur Google
+    // (un onglet par feuille, mêmes numéros de ligne et mêmes en-têtes que la feuille d'origine). En plusieurs appels pour rester léger.
+    if (url.pathname === "/donnees/export") {
+      if (!admin) return erreur(403, "Réservé à l'administrateur.");
+      const SCOPES = "https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file";
+      const feuillesBase = (await env.DB.prepare("SELECT nom, lignes, entetes, maj FROM feuilles ORDER BY nom").all()).results.filter(f => f.lignes > 0);
+      const appel = async (jeton, chemin, corps, methode = "POST") => {
+        const res = await fetch(chemin, { method: methode, headers: { authorization: "Bearer " + jeton, "content-type": "application/json" }, body: corps ? JSON.stringify(corps) : undefined });
+        const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error((j.error && j.error.message) || ("Google " + res.status)); return j;
+      };
+      // Le classeur est créé au nom de l'administrateur (délégation du compte de service) ; à défaut, dans le Drive du compte de service puis partagé.
+      const jetonPour = async () => { try { return { jeton: await jetonGoogle(env, SCOPES, reel), proprio: true }; } catch { return { jeton: await jetonGoogle(env, SCOPES, ""), proprio: false }; } };
+      if (r.etape === "creer") {
+        const { jeton, proprio } = await jetonPour(), jour = new Date().toLocaleDateString("fr-FR");
+        const f = await appel(jeton, "https://sheets.googleapis.com/v4/spreadsheets", { properties: { title: "Export ScoutHub — données du serveur du " + jour }, sheets: feuillesBase.map(x => ({ properties: { title: x.nom.slice(0, 90) } })) });
+        let partage = proprio ? "" : "non";
+        if (!proprio) { try { await appel(jeton, "https://www.googleapis.com/drive/v3/files/" + f.spreadsheetId + "/permissions?sendNotificationEmail=false", { role: "writer", type: "user", emailAddress: reel }); partage = "oui"; } catch (e) { partage = "échec : " + e.message; } }
+        await journaliser(env, reel, "export", "creer", 0);
+        return json(200, { ok: true, id: f.spreadsheetId, url: f.spreadsheetUrl, proprietaire: proprio ? "vous" : "compte de service (classeur partagé avec vous)", partage, feuilles: feuillesBase.map(x => ({ nom: x.nom, lignes: x.lignes })) });
+      }
+      if (r.etape === "ecrire") {
+        const id = String(r.id || ""), nom = String(r.feuille || ""), debut = Math.max(0, parseInt(r.debut, 10) || 0), PAS = 300;
+        if (!/^[A-Za-z0-9_-]{20,80}$/.test(id) || !FEUILLES[nom]) return erreur(400, "Demande invalide.");
+        const f = feuillesBase.find(x => x.nom === nom); if (!f) return erreur(404, "Feuille vide ou inconnue.");
+        const entetes = JSON.parse(f.entetes || "[]");
+        const { results } = await env.DB.prepare("SELECT rang, clair, secret, kid FROM lignes WHERE feuille = ?1 ORDER BY rang LIMIT ?2 OFFSET ?3").bind(nom, PAS, debut).all();
+        const { jeton } = await jetonPour();
+        const data = [];
+        if (debut === 0) data.push({ range: "'" + nom.replace(/'/g, "''") + "'!A1", values: [entetes] });
+        if (results.length) {
+          const premier = results[0].rang, bloc = [];
+          for (const l of results) {
+            const o = { ...JSON.parse(l.clair), ...JSON.parse(await dechiffrer(env, l.secret, l.kid, nom + "|" + l.rang)) };
+            while (premier + bloc.length < l.rang) bloc.push([]);   // lignes vides de la feuille d'origine : on garde les mêmes numéros de ligne
+            bloc.push(entetes.map(h => o[h] === undefined ? "" : o[h]));
+          }
+          data.push({ range: "'" + nom.replace(/'/g, "''") + "'!A" + premier, values: bloc });
+        }
+        if (data.length) await appel(jeton, "https://sheets.googleapis.com/v4/spreadsheets/" + id + "/values:batchUpdate", { valueInputOption: "RAW", data });
+        await journaliser(env, reel, "export", nom, results.length);
+        return json(200, { ok: true, fait: results.length, suivant: results.length < PAS ? null : debut + PAS });
+      }
+      return erreur(400, "Étape inconnue.");
+    }
     if (url.pathname === "/donnees/sync") {
       if (!admin) return erreur(403, "Réservé à l'administrateur.");
       const nom = r.feuille;

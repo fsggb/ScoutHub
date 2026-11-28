@@ -11,7 +11,7 @@
     const o = await r.json().catch(() => ({})); if (!o.ok) throw new Error(o.error && o.error.message || "Erreur."); return o;
   }
   function onglet(actif) {
-    for (const n of ["comptes", "portail", "donnees", "simulation", "textes"]) { const sel = n === actif; $("tb-" + n).setAttribute("aria-selected", String(sel)); $("tab-" + n).hidden = !sel; }
+    for (const n of ["comptes", "donnees", "simulation", "textes"]) { const sel = n === actif; $("tb-" + n).setAttribute("aria-selected", String(sel)); $("tab-" + n).hidden = !sel; }
     if (actif === "donnees") etat();
     if (actif === "simulation") adressesSimulables();
     if (actif === "textes") textes();
@@ -35,7 +35,6 @@
     } catch (e) { say($("tx-etat"), e.message, true); }
   }
   $("tb-comptes").addEventListener("click", () => onglet("comptes"));
-  $("tb-portail").addEventListener("click", () => onglet("portail"));
   async function etat() {
     say($("dn-etat"), "Chargement…");
     try {
@@ -57,6 +56,19 @@
     catch (e) { say($("dn-etat"), e.message, true); }
   }
   $("dn-tout").onclick = () => synchroniser();
+  // Export : un classeur Google dans le Drive de l'administrateur, copie exacte des données du serveur (créé puis rempli par morceaux).
+  $("dn-export").onclick = async () => {
+    const b = $("dn-export"), etat = $("dn-export-etat"); b.disabled = true;
+    try {
+      say(etat, "Création du classeur…");
+      const c = await api("/donnees/export", { etape: "creer" }); let total = 0; const sommeLignes = c.feuilles.reduce((t, f) => t + f.lignes, 0);
+      for (const f of c.feuilles) {
+        let debut = 0;
+        while (debut !== null) { const o = await api("/donnees/export", { etape: "ecrire", id: c.id, feuille: f.nom, debut }); total += o.fait; debut = o.suivant; say(etat, "Export de « " + f.nom + " »… " + total.toLocaleString("fr-FR") + " / " + sommeLignes.toLocaleString("fr-FR") + " lignes"); }
+      }
+      etat.textContent = ""; etat.append("Export terminé (" + total.toLocaleString("fr-FR") + " lignes) : ", Object.assign(document.createElement("a"), { href: c.url, target: "_blank", rel: "noopener", textContent: "ouvrir le classeur dans Google Drive" }), c.partage && c.partage !== "oui" && c.partage !== "" ? " (partage : " + c.partage + ")" : "", ". Propriétaire : " + c.proprietaire + ".");
+    } catch (e) { say(etat, "Export impossible : " + e.message, true); } finally { b.disabled = false; }
+  };
 
   // ---------- simulation : voir TOUT le site comme une adresse (saisie libre, reconnaissance automatique) ----------
   const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
