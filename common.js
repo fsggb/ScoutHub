@@ -87,7 +87,7 @@
     // (cloudflare/src/auth.js), qui remplace ces actions de l'ancien backend Apps Script (voir MIGRATION.md). Tout le
     // reste (portail, ChatGDB, boutique…) continue d'appeler Apps Script via SCOUTHUB_API, inchangé ci-dessous.
     IDENTITE: { google: "/auth/google", codeDemander: "/auth/code/demander", codeVerifier: "/auth/code/verifier",
-      me: "/auth/me", logout: "/auth/logout", echange: "/auth/echange/emettre", profil: "/auth/profil", rubrique: "/auth/rubrique", outilsDisposer: "/auth/outils/disposer", outils: "/auth/outils", groupes: "/auth/admin/groupes", entrees: "/auth/entrees", entreeEcrire: "/auth/entree/ecrire", entreeSupprimer: "/auth/entree/supprimer", textes: "/auth/textes", portailLire: "/auth/portail/lire", outilModifier: "/auth/outil/modifier", texteEcrire: "/auth/textes/ecrire", menu: "/auth/menu", adminList: "/auth/admin/list", adminSetRole: "/auth/admin/role", adminDelete: "/auth/admin/delete" },
+      me: "/auth/me", logout: "/auth/logout", echange: "/auth/echange/emettre", profil: "/auth/profil", rubrique: "/auth/rubrique", outilsDisposer: "/auth/outils/disposer", outils: "/auth/outils", groupes: "/auth/admin/groupes", entrees: "/auth/entrees", entreeEcrire: "/auth/entree/ecrire", entreeSupprimer: "/auth/entree/supprimer", textes: "/auth/textes", prefs: "/auth/prefs", prefEcrire: "/auth/prefs/ecrire", adminComptes: "/auth/admin/comptes", adminCompte: "/auth/admin/compte", assistants: "/auth/assistants", assistantAjouter: "/auth/assistants/ajouter", assistantRetirer: "/auth/assistants/retirer", portailLire: "/auth/portail/lire", outilModifier: "/auth/outil/modifier", texteEcrire: "/auth/textes/ecrire", menu: "/auth/menu", adminList: "/auth/admin/list", adminSetRole: "/auth/admin/role", adminDelete: "/auth/admin/delete" },
 
     async call(action, data = {}) {
       if (simule()) {
@@ -169,6 +169,8 @@
       reglages: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
       administration: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.77 17 5 19 5a1 1 0 0 1 1 1z"/></svg>',
       chatgdb: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+      partage: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+      crayon: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
       gaufre: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">'+[5,12,19].flatMap(y=>[5,12,19].map(x=>'<circle cx="'+x+'" cy="'+y+'" r="1.8"/>')).join('')+'</svg>',
       deconnexion: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>'
     },
@@ -222,10 +224,12 @@
       avatar.addEventListener("click", ev => { ev.preventDefault(); Hub.menuCompte(user, avatar); });
       const gaufre = Object.assign(document.createElement("button"), { type: "button", className: "tb-icon tb-gaufre", ariaLabel: "Applications", title: "Applications", innerHTML: Hub.ICONS.gaufre });
       gaufre.setAttribute("aria-haspopup", "menu"); gaufre.onclick = () => Hub.menuApplications(gaufre);
+      const edit = Object.assign(document.createElement("button"), { type: "button", className: "tb-icon tb-edition" + (Hub.edition() ? " actif" : ""), title: Hub.edition() ? "Quitter le mode édition" : "Mode édition (modifier textes, outils, ordre)", ariaLabel: "Mode édition", innerHTML: Hub.ICONS.crayon });
+      edit.hidden = !(Hub.normRole(user.role) === "admin" && !Hub.simule()); edit.setAttribute("aria-pressed", String(Hub.edition())); edit.onclick = () => Hub.basculerEdition();
       bar.append(burger,
         Object.assign(document.createElement("img"), { className: "tb-logo", src: "assets/fsggb.png", alt: "FSGGB" }),
         Object.assign(document.createElement("div"), { className: "tb-titre", textContent: Hub.ACCES_LABELS[Hub.normRole(user.role)] || "ScoutHub" }),
-        Object.assign(document.createElement("span"), { className: "tb-spacer" }), wrap, gaufre, avatar);
+        Object.assign(document.createElement("span"), { className: "tb-spacer" }), wrap, edit, gaufre, avatar);
       Hub.bandeauSimulation(user);
       if (Hub._fil) Hub.renderFil(Hub._fil.items, Hub._fil.opts);   // la barre vient d'être reconstruite : on remet le fil
       Hub.placerRecherche();
@@ -273,6 +277,12 @@
       else { w.classList.remove("dans-fil"); const av = bar.querySelector(".tb-avatar"); if (w.parentNode !== bar) { if (av) bar.insertBefore(w, av); else bar.append(w); } }
     },
 
+
+
+    // Mode édition (administrateur) : tant qu'il est désactivé, la page se comporte normalement (un clic ouvre l'outil, rien ne se déplace) ;
+    // activé, on peut glisser, double-cliquer pour renommer, faire un clic droit, et un clic sur un outil ne l'ouvre plus.
+    edition() { try { return localStorage.getItem("scouthub.edition") === "1" && !!Hub.user && Hub.normRole(Hub.user.role) === "admin" && !simule(); } catch { return false; } },
+    basculerEdition() { try { localStorage.setItem("scouthub.edition", Hub.edition() ? "0" : "1"); } catch {} location.reload(); },
 
     // ---- fenêtres flottantes de la barre du haut : menu du compte (façon Google) et grille des applications ----
     _fermerPop() { document.querySelectorAll(".tb-pop").forEach(n => n.remove()); },
@@ -346,7 +356,7 @@
       Hub.placerRecherche();
     },
     filParDefaut(actif) {
-      const NOMS = { accueil: "Accueil", documentation: "Documentation", inscriptions: "Inscriptions", outils: "Outils", compte: "Mon compte", administration: "Administration", aide: "Aide" };
+      const NOMS = { accueil: "Accueil", documentation: "Documentation", inscriptions: "Inscriptions", outils: "Outils", compte: "Mon compte", partage: "Partage aux assistants", administration: "Administration", aide: "Aide" };
       const nom = NOMS[actif] || document.title.replace(/\s*·.*$/, "") || "ScoutHub";
       return actif === "accueil" ? [{ label: "Accueil" }] : [{ label: "Accueil", href: ROOT.href + "index.html" }, { label: nom }];
     },
@@ -414,6 +424,7 @@
     // Onglets du bas et du panneau latéral. ChatGDB y est pour l'administrateur (au lieu de la rubrique Outils).
     tabs(user) {
       const t = Hub.TABS.slice();
+      if (user && ["chef_unite", "chef_groupe", "equipe_nationale", "admin"].includes(Hub.normRole(user.role)) && !Hub.simule()) t.push(["partage", "Partage", "partage.html"]);
       if (user && Hub.normRole(user.role) === "admin" && !Hub.simule()) t.push(["chatgdb", "ChatGDB", "/ChatGDB/"]);
       return t;
     },
@@ -480,7 +491,7 @@
     function charger() {
       Hub.call("textes").then(o => { const m = {}; (o.textes || []).forEach(t => { m[t.orig] = t.valeur; }); map = m; try { localStorage.setItem(CLE, JSON.stringify(m)); } catch {} appliquer(); }).catch(() => {});
     }
-    const estAdmin = () => !!Hub.user && Hub.normRole(Hub.user.role) === "admin" && !Hub.simule();
+    const estAdmin = () => Hub.edition();
     function editer(el) {
       if (el.isContentEditable) return;
       const orig = el.dataset.orig || clean(el.textContent); if (!orig || orig.length > 400) return;

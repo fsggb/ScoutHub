@@ -34,6 +34,7 @@
       </aside>
       <div class="auth-main">
         <a class="auth-back" id="auth-back" href="index.html">← Retour aux applications</a>
+        <p class="auth-invite"><a id="invite-lien" href="outils.html">Continuer en tant qu’invité</a> <small class="muted">— outils publics seulement, aucune donnée de la fédération</small></p>
         <p class="label">Espace de travail FSGGB</p>
         <h1 id="auth-title">Connexion</h1>
         <p class="auth-why">Avec Google, tout compte peut se connecter (accès membre) ; les applications réservées aux adresses <b>@fsggb.fr</b> (ChatGDB, bibliothèque…) restent elles réservées à la fédération. Sans compte, les applications publiques restent accessibles.</p>
@@ -73,6 +74,7 @@
   </main>
   <script src="config.js"></script>
   <script src="common.js"></script>
+  <script>(() => { const a = document.getElementById("invite-lien"); if (a && window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET) a.href = "https://fsggb.github.io/ScoutHub/outils.html"; })();</script>
   <script src="app.js"></script>
   <script src="scouthub-client.js" data-app="ScoutHub"></script>
   <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>

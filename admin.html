@@ -14,7 +14,7 @@
   <header class="topbar" id="bar"></header>
   <main class="shell" id="main" hidden>
     <h1>Administration</h1><p class="muted">Comptes, affichage du portail et données de la fédération · <a href="https://fsggb.github.io/ChatGDB/laboratoire.html">Laboratoire ChatGDB</a></p>
-    <div class="atabs" role="tablist"><button type="button" role="tab" id="tb-comptes" aria-selected="true">Comptes</button><button type="button" role="tab" id="tb-donnees" aria-selected="false">Données</button><button type="button" role="tab" id="tb-simulation" aria-selected="false">Simulation</button><button type="button" role="tab" id="tb-textes" aria-selected="false">Textes modifiés</button></div>
+    <div class="atabs" role="tablist"><button type="button" role="tab" id="tb-comptes" aria-selected="true">Comptes</button><button type="button" role="tab" id="tb-acces" aria-selected="false">Accès de la fédération</button><button type="button" role="tab" id="tb-donnees" aria-selected="false">Données</button><button type="button" role="tab" id="tb-simulation" aria-selected="false">Simulation</button><button type="button" role="tab" id="tb-textes" aria-selected="false">Textes modifiés</button></div>
     <div id="tab-comptes">
     <div class="home-head">
       <div><h2>Comptes utilisateurs</h2></div>
@@ -32,6 +32,13 @@
     </section>
     </div>
 
+    <div id="tab-acces" hidden>
+      <div class="home-head"><div><h2>Accès de la fédération</h2><p class="muted">Tous les comptes connus : chefs de la feuille « Groupes et unités », assistants, comptes ouverts. Cliquez sur une ligne pour voir tout ce à quoi la personne a droit.</p></div>
+        <div class="pt-actions"><input id="ac-filtre" class="search" type="search" placeholder="Rechercher une adresse, un groupe…" aria-label="Rechercher un compte"></div></div>
+      <p id="ac-etat" class="status" role="status"></p>
+      <div class="table-wrap"><table class="users"><thead><tr><th>Adresse</th><th>Rôle</th><th>Groupe</th><th>Unité</th><th>Origine</th></tr></thead><tbody id="ac-body"></tbody></table></div>
+      <dialog id="ac-fiche" class="entree-dlg"><div id="ac-fiche-corps"></div><div class="dlg-actions"><button type="button" class="ghost" id="ac-fermer">Fermer</button></div></dialog>
+    </div>
     <div id="tab-donnees" hidden>
       <div class="home-head"><div><h2>Données des inscriptions</h2><p class="muted">Copie chiffrée du classeur de la fédération. Les inscriptions se consultent dans l’onglet <a href="inscriptions.html">Inscriptions</a> (vous y voyez tout, ou ce que verrait une adresse de votre choix). Ici : l’état de la synchronisation, rien de personnel.</p></div>
         <div class="pt-actions"><button class="primary" type="button" id="dn-tout">Tout synchroniser</button> <button class="ghost" type="button" id="dn-export" title="Dépose dans votre Drive un classeur Google identique aux données du serveur">Exporter vers mon Drive</button></div></div>

@@ -54,17 +54,33 @@ async function synchroniserHabilitations(env, entetes, lignes) {
     groupes.set(gid, g.slice(0, 100)); unites.set(uid, { gid, nom: u.slice(0, 100) });
     const chefGroupe = /:\s*groupe$/i.test(u), role = chefGroupe ? "chef_groupe" : "chef_unite";
     for (const i of iM) for (const m of String(c[i] || "").toLowerCase().split(/[;,\s]+/)) {
-      // Seules les adresses @fsggb.fr (comptes officiels) donnent un accès : une adresse personnelle de la feuille ne suffit pas.
-      if (!/^[^@\s+]+@fsggb\.fr$/.test(m)) continue;
+      // Adresse officielle OU personnelle : la connexion (Google ou code reçu par e-mail) prouve qu'elle appartient bien à la personne.
+      if (!/^[^@\s+]+@[^@\s]+\.[^@\s]+$/.test(m) || m.length > 120) continue;
       const h = habs.get(m);
-      if (!h || ordre.indexOf(role) > ordre.indexOf(h.role)) habs.set(m, { role, gid, uid: chefGroupe ? null : uid });
+      if (!h || ordre.indexOf(role) > ordre.indexOf(h.role)) habs.set(m, { role, gid, uid: chefGroupe ? null : uid, expire: null, source: "feuille" });
     }
   }
+  // Accès partagés (feuille « Partage aux assistants ») : même rôle et même portée que la personne qui partage, jusqu'à la date de fin éventuelle.
+  try {
+    const va = await lireValeurs(env, "Partage aux assistants"), jour = Date.now();
+    for (const c of va.slice(1)) {
+      const g = String(c[1] || "").trim(), u = String(c[2] || "").trim(), m = String(c[3] || "").trim().toLowerCase();
+      let role = String(c[8] || "").trim();
+      if (!role && g && u) role = /:\s*groupe$/i.test(u) ? "chef_groupe" : "chef_unite";   // anciennes lignes (formulaire d'origine) : mêmes droits que le chef de l'unité
+      if (!/^[^@\s+]+@[^@\s]+\.[^@\s]+$/.test(m) || m.length > 120 || !["chef_unite", "chef_groupe", "equipe_nationale"].includes(role)) continue;
+      let fin = null; const t = String(c[6] || "").trim(), mm = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t) || null;
+      if (mm) fin = Date.UTC(+mm[3], +mm[2] - 1, +mm[1], 23, 59, 59); if (fin && fin < jour) continue;   // partage terminé
+      const gid = g ? slug(g) : null, uid = gid && u ? gid + "-" + slug(u) : null;
+      if (role !== "equipe_nationale" && (!gid || (role === "chef_unite" && (!uid || !unites.has(uid))))) continue;
+      const h = habs.get(m), rang = ["chef_unite", "chef_groupe", "equipe_nationale"];
+      if (!h || rang.indexOf(role) > rang.indexOf(h.role)) habs.set(m, { role, gid, uid: role === "chef_unite" ? uid : null, expire: fin, source: "partage" });
+    }
+  } catch { /* feuille absente ou illisible : seuls les chefs de « Groupes et unités » sont habilités */ }
   const maintenant = Date.now(), db = env.AUTH_DB, lot = [];
   for (const [id, nom] of groupes) lot.push(db.prepare("INSERT INTO groupes (id, nom) VALUES (?1, ?2) ON CONFLICT(id) DO UPDATE SET nom = excluded.nom").bind(id, nom));
   for (const [id, u] of unites) lot.push(db.prepare("INSERT INTO unites (id, groupe_id, nom) VALUES (?1, ?2, ?3) ON CONFLICT(id) DO UPDATE SET groupe_id = excluded.groupe_id, nom = excluded.nom").bind(id, u.gid, u.nom));
   lot.push(db.prepare("DELETE FROM habilitations"));
-  for (const [email, h] of habs) lot.push(db.prepare("INSERT INTO habilitations (email, role, groupe_id, unite_id, maj) VALUES (?1, ?2, ?3, ?4, ?5)").bind(email, h.role, h.gid, h.uid, maintenant));
+  for (const [email, h] of habs) lot.push(db.prepare("INSERT INTO habilitations (email, role, groupe_id, unite_id, maj, expire, source) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)").bind(email, h.role, h.gid || null, h.uid || null, maintenant, h.expire || null, h.source || "feuille"));
   await db.batch(lot);   // tout ou rien
   return habs.size;
 }
@@ -204,6 +220,7 @@ export default {
     // (un onglet par feuille, mêmes numéros de ligne et mêmes en-têtes que la feuille d'origine). En plusieurs appels pour rester léger.
     if (url.pathname === "/donnees/export") {
       if (!admin) return erreur(403, "Réservé à l'administrateur.");
+      try {
       const SCOPES = "https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file";
       const feuillesBase = (await env.DB.prepare("SELECT nom, lignes, entetes, maj FROM feuilles ORDER BY nom").all()).results.filter(f => f.lignes > 0);
       const appel = async (jeton, chemin, corps, methode = "POST") => {
@@ -243,6 +260,7 @@ export default {
         return json(200, { ok: true, fait: results.length, suivant: results.length < PAS ? null : debut + PAS });
       }
       return erreur(400, "Étape inconnue.");
+      } catch (e) { return erreur(502, "Export impossible : " + String(e && e.message || e).slice(0, 300)); }   // jamais d'erreur nue : le navigateur doit recevoir le message
     }
     if (url.pathname === "/donnees/sync") {
       if (!admin) return erreur(403, "Réservé à l'administrateur.");

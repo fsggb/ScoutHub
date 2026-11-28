@@ -44,10 +44,12 @@ async function saveUser(env, email, base) {
 // recopiée dans « users » : retirer l'adresse de la feuille retire l'accès. Ne diminue jamais un rôle plus élevé.
 async function effectif(env, email) {
   const u = await getUser(env, email);
-  if (!u || adminProtege(env, email) || !estFsggb(env, email)) return u;
-  const h = await env.DB.prepare("SELECT role, groupe_id, unite_id FROM habilitations WHERE email = ?1").bind(email).first();
+  if (!u || adminProtege(env, email)) return u;
+  // Une adresse listée dans la feuille (chef, adresse personnelle d'un chef, assistant) a l'accès prévu, même si ce n'est pas une adresse @fsggb.fr :
+  // la connexion (Google ou code reçu par e-mail) prouve qu'elle appartient bien à la personne.
+  const h = await env.DB.prepare("SELECT role, groupe_id, unite_id FROM habilitations WHERE email = ?1 AND (expire IS NULL OR expire > " + Date.now() + ")").bind(email).first();
   if (!h || ROLES.indexOf(h.role) <= ROLES.indexOf(normRole(u.role))) return u;
-  return { ...u, role: h.role, groupe_id: u.groupe_id || h.groupe_id, unite_id: u.unite_id || h.unite_id };
+  return { ...u, role: h.role, groupe_id: u.groupe_id || h.groupe_id, unite_id: u.unite_id || h.unite_id, fsggb: 1 };
 }
 // fsggb : compte @fsggb.fr (Google Workspace de la fédération, ou code e-mail) ; false pour un compte Google
 // personnel externe (ACCÈS MEMBRE ouvert à tous, voir /auth/google) — réserve les applications « protege » aux
@@ -107,10 +109,9 @@ const appAutorisee = (env, aud) => !!aud && String(env.APPS_AUTORISEES || "").sp
 async function porteeDonnees(env, email) {
   const base = { email, acces: "aucun", role: "adherent", gk: null, uk: null, groupe: "", unite: "" };
   if (adminDonnees(env, email)) return { ...base, acces: "tout", role: "admin" };
-  if (!estFsggb(env, email)) return base;   // un compte externe n'a jamais accès aux données de la fédération
   let u = await effectif(env, email);
   if (!u) {   // adresse jamais connectée (simulation) : l'habilitation seule définit la portée
-    const h = await env.DB.prepare("SELECT role, groupe_id, unite_id FROM habilitations WHERE email = ?1").bind(email).first();
+    const h = await env.DB.prepare("SELECT role, groupe_id, unite_id FROM habilitations WHERE email = ?1 AND (expire IS NULL OR expire > " + Date.now() + ")").bind(email).first();
     if (!h) return base;
     u = { email, role: h.role, groupe_id: h.groupe_id, unite_id: h.unite_id };
   }
@@ -126,7 +127,7 @@ const SECTIONS = ["outils", "documentation"];
 // Profil d'une adresse pour décider de ce qu'elle voit (administrateur qui simule : adresse jamais connectée acceptée si habilitée).
 async function profilVue(env, email) {
   let u = await effectif(env, email);
-  if (!u) { const h = await env.DB.prepare("SELECT role, groupe_id, unite_id FROM habilitations WHERE email = ?1").bind(email).first(); u = h ? { email, role: h.role, groupe_id: h.groupe_id, unite_id: h.unite_id, fsggb: 1 } : { email, role: "adherent", fsggb: estFsggb(env, email) ? 1 : 0 }; }
+  if (!u) { const h = await env.DB.prepare("SELECT role, groupe_id, unite_id FROM habilitations WHERE email = ?1 AND (expire IS NULL OR expire > " + Date.now() + ")").bind(email).first(); u = h ? { email, role: h.role, groupe_id: h.groupe_id, unite_id: h.unite_id, fsggb: 1 } : { email, role: "adherent", fsggb: estFsggb(env, email) ? 1 : 0 }; }
   return { role: normRole(u.role), membre: u.fsggb === undefined ? true : !!u.fsggb, groupe_id: u.groupe_id || null, unite_id: u.unite_id || null };
 }
 // Public d'une entrée : liste de jetons « all », « chef_unite » (ce rôle ET au-dessus), « chef_groupe », « equipe_nationale »,
@@ -165,6 +166,14 @@ async function signerMini(env, payload) {
 }
 const idDrive = u => { const m = String(u || "").match(/^https:\/\/(?:drive|docs)\.google\.com\/(?:file|document|presentation|spreadsheets)\/d\/([\w-]{20,60})/); return m ? m[1] : ""; };
 const lienHttps = v => /^https:\/\/[^\s"'<>\\]{4,1500}$/.test(String(v || "").trim()) ? String(v).trim() : "";
+
+// ---------- assistants (accès chef partagé) et vue d'ensemble des comptes ----------
+const PLAGE_ASSISTANTS = "'Partage aux assistants'!A2:I5000";
+// Date « jj/mm/aaaa » ou « aaaa-mm-jj » → fin de journée (ms), ou null si vide
+const dateFin = t => { t = String(t || "").trim(); let m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t); if (m) return Date.UTC(+m[3], +m[2] - 1, +m[1], 23, 59, 59); m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], 23, 59, 59) : null; };
+const fr = ms => { const d = new Date(ms); return String(d.getUTCDate()).padStart(2, "0") + "/" + String(d.getUTCMonth() + 1).padStart(2, "0") + "/" + d.getUTCFullYear(); };
+const lignesAssistants = async env => (await lireFeuilleBrut(env, "", PLAGE_ASSISTANTS)).map((l, i) => ({ n: i + 2, date: String(l[0] || ""), groupe: String(l[1] || "").trim(), unite: String(l[2] || "").trim(), mail: String(l[3] || "").trim().toLowerCase(), nom: String(l[4] || "").trim(), prenom: String(l[5] || "").trim(), expire: dateFin(l[6]), par: String(l[7] || "").trim().toLowerCase(), role: String(l[8] || "").trim() })).filter(x => x.mail);
+const PARTAGEABLES = ["chef_unite", "chef_groupe", "equipe_nationale"];
 async function requireAdmin(env, token) {
   const email = await sessionEmail(env, token);
   const u = await getUser(env, email);
@@ -449,7 +458,7 @@ export async function authRoute(req, env, url, json, erreur) {
       if (r.comme && !adminDonnees(env, reel)) throw new Erreur("Simulation réservée à l'administrateur.", 403);
       const email = r.comme ? cleanEmail(r.comme) : reel;
       let u = await effectif(env, email);
-      if (!u && r.comme) { const h = await env.DB.prepare("SELECT role, groupe_id, unite_id FROM habilitations WHERE email = ?1").bind(email).first(); if (h) u = { email, role: h.role, groupe_id: h.groupe_id, unite_id: h.unite_id, fsggb: 1 }; }
+      if (!u && r.comme) { const h = await env.DB.prepare("SELECT role, groupe_id, unite_id FROM habilitations WHERE email = ?1 AND (expire IS NULL OR expire > " + Date.now() + ")").bind(email).first(); if (h) u = { email, role: h.role, groupe_id: h.groupe_id, unite_id: h.unite_id, fsggb: 1 }; }
       if (!u) throw new Erreur("Adresse inconnue.", 404);
       const role = normRole(u.role), membre = u.fsggb === undefined ? true : !!u.fsggb, admin = role === "admin";
       const g = u.groupe_id ? await env.DB.prepare("SELECT nom FROM groupes WHERE id = ?1").bind(u.groupe_id).first() : null;
@@ -459,7 +468,7 @@ export async function authRoute(req, env, url, json, erreur) {
         if (admin) return true;
         const vals = String(v || "").split(/[,;]/).map(x => x.trim()).filter(Boolean);
         if (!vals.length) return false;   // visibilité vide : jamais montré par défaut
-        return vals.some(x => { const k = slug(x); return k === "all" ? membre : k === "equipe-nationale" ? ROLES.indexOf(role) >= ROLES.indexOf("equipe_nationale") && membre : k === "chefs" ? ROLES.indexOf(role) >= ROLES.indexOf("chef_unite") && membre : k === "chefs-de-groupe" ? ROLES.indexOf(role) >= ROLES.indexOf("chef_groupe") && membre : k === "admin" ? false : miens.has(k); });
+        return vals.some(x => { const k = slug(x); return k === "public" ? true : k === "all" ? membre : k === "equipe-nationale" ? ROLES.indexOf(role) >= ROLES.indexOf("equipe_nationale") && membre : k === "chefs" ? ROLES.indexOf(role) >= ROLES.indexOf("chef_unite") && membre : k === "chefs-de-groupe" ? ROLES.indexOf(role) >= ROLES.indexOf("chef_groupe") && membre : k === "admin" ? false : miens.has(k); });
       };
       // La feuille « Outils » pilote la grille : A nom, B description, C image, D lien, E visibilité, F section, G ordre, H masqué,
       // I clé, J options (featured, crop). La feuille « Sections » donne l'ordre et la rangée des sections.
@@ -510,12 +519,12 @@ export async function authRoute(req, env, url, json, erreur) {
       const email = cleanEmail(r.comme);
       let u = await effectif(env, email);
       if (!u) {
-        const h = await env.DB.prepare("SELECT role, groupe_id, unite_id FROM habilitations WHERE email = ?1").bind(email).first();
+        const h = await env.DB.prepare("SELECT role, groupe_id, unite_id FROM habilitations WHERE email = ?1 AND (expire IS NULL OR expire > " + Date.now() + ")").bind(email).first();
         u = { email, role: h ? h.role : "adherent", name: "", google: 0, picture: "", fsggb: estFsggb(env, email) ? 1 : 0, groupe_id: h ? h.groupe_id : null, unite_id: h ? h.unite_id : null };
       }
       const g = u.groupe_id ? await env.DB.prepare("SELECT nom FROM groupes WHERE id = ?1").bind(u.groupe_id).first() : null;
       const un = u.unite_id ? await env.DB.prepare("SELECT nom FROM unites WHERE id = ?1").bind(u.unite_id).first() : null;
-      const h = await env.DB.prepare("SELECT 1 AS x FROM habilitations WHERE email = ?1").bind(email).first();
+      const h = await env.DB.prepare("SELECT 1 AS x FROM habilitations WHERE email = ?1 AND (expire IS NULL OR expire > " + Date.now() + ")").bind(email).first();
       return json(200, { ok: true, user: { ...publicUser(u), simule: true }, groupe_nom: g ? g.nom.trim() : "", unite_nom: un ? un.nom.trim() : "", connu: !!(await env.DB.prepare("SELECT 1 AS x FROM users WHERE email = ?1").bind(email).first()), chef: !!h });
     }
     // Adresses qu'un administrateur peut simuler : les accès chef déduits de la feuille « Groupes et unités ».
@@ -657,6 +666,73 @@ export async function authRoute(req, env, url, json, erreur) {
       const r = await req.json().catch(() => ({}));
       let admin = false; try { const email = await sessionEmail(env, r.token); const u = await effectif(env, email); admin = !!u && normRole(u.role) === "admin"; } catch {}
       return json(200, { ok: true, admin, portail: null });
+    }
+    // Partage aux assistants : chaque membre partage SON propre accès professionnel avec les adresses de son choix, pour une durée facultative.
+    // Les personnes choisies se connectent avec leur adresse (officielle ou personnelle) et ont les mêmes droits que lui ; elles ne peuvent pas repartager.
+    if (url.pathname === "/auth/assistants" || url.pathname === "/auth/assistants/ajouter" || url.pathname === "/auth/assistants/retirer") {
+      const r = await req.json().catch(() => ({}));
+      const reel = await sessionEmail(env, r.token), u = await effectif(env, reel);
+      const role = u ? normRole(u.role) : "adherent";
+      const h = await env.DB.prepare("SELECT source FROM habilitations WHERE email = ?1 AND (expire IS NULL OR expire > " + Date.now() + ")").bind(reel).first();
+      const peutPartager = PARTAGEABLES.includes(role) && !(h && h.source === "partage");
+      if (url.pathname === "/auth/assistants") {
+        const rows = (await lignesAssistants(env).catch(() => [])).filter(x => x.par === reel);
+        return json(200, { ok: true, peut: peutPartager, role, motif: peutPartager ? "" : (role === "admin" ? "Les droits d'administrateur ne se partagent pas." : h && h.source === "partage" ? "Un accès partagé ne peut pas être repartagé." : "Votre profil n'a pas d'accès à partager."), assistants: rows.map(x => ({ mail: x.mail, nom: x.nom, prenom: x.prenom, expire: x.expire, termine: !!x.expire && x.expire < Date.now(), date: x.date })) });
+      }
+      if (!peutPartager) throw new Erreur("Vous ne pouvez pas partager votre accès.", 403);
+      const mail = cleanEmail(r.mail);
+      const rows = (await lignesAssistants(env)).filter(x => x.par === reel);
+      if (url.pathname === "/auth/assistants/ajouter") {
+        if (mail === reel) throw new Erreur("C'est déjà votre adresse.");
+        if (rows.length >= 20) throw new Erreur("20 personnes au plus.");
+        if (rows.some(x => x.mail === mail)) throw new Erreur("Cette adresse est déjà dans votre liste (retirez-la d'abord pour changer la date).");
+        let fin = null; if (r.expire) { fin = dateFin(String(r.expire)); if (!fin || fin < Date.now() || fin > Date.now() + 400 * 86400000) throw new Erreur("Date de fin invalide (dans le futur, un an au plus)."); }
+        const g = u.groupe_id ? await env.DB.prepare("SELECT nom FROM groupes WHERE id = ?1").bind(u.groupe_id).first() : null, un = u.unite_id ? await env.DB.prepare("SELECT nom FROM unites WHERE id = ?1").bind(u.unite_id).first() : null;
+        try { await ajouterFeuille(env, "'Partage aux assistants'!A:I", [new Date().toLocaleDateString("fr-FR"), g ? g.nom : "", un ? un.nom : "", mail, String(r.nom || "").trim().slice(0, 60), String(r.prenom || "").trim().slice(0, 60), fin ? fr(fin) : "", reel, role], [PLAGE_ASSISTANTS]); }
+        catch (e) { if (e instanceof Erreur && e.message === "LECTURE_SEULE") throw new Erreur("Le serveur ne peut pas écrire dans la feuille : elle doit être partagée avec lui en « Éditeur »."); throw e; }
+        const ex = await env.DB.prepare("SELECT role FROM habilitations WHERE email = ?1").bind(mail).first();
+        if (!ex || ROLES.indexOf(role) > ROLES.indexOf(ex.role)) await env.DB.prepare("INSERT INTO habilitations (email, role, groupe_id, unite_id, maj, expire, source) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'partage') ON CONFLICT(email) DO UPDATE SET role = excluded.role, groupe_id = excluded.groupe_id, unite_id = excluded.unite_id, maj = excluded.maj, expire = excluded.expire, source = 'partage'").bind(mail, role, u.groupe_id || null, role === "chef_unite" ? (u.unite_id || null) : null, Date.now(), fin).run();
+        return json(200, { ok: true });
+      }
+      const ligne = rows.find(x => x.mail === mail); if (!ligne) throw new Erreur("Cette personne n'est pas dans votre liste.", 404);
+      await ecrireFeuille(env, [{ range: "'Partage aux assistants'!A" + ligne.n + ":I" + ligne.n, values: [["", "", "", "", "", "", "", "", ""]] }], [PLAGE_ASSISTANTS]);
+      await env.DB.prepare("DELETE FROM habilitations WHERE email = ?1 AND source = 'partage'").bind(mail).run();
+      return json(200, { ok: true });
+    }
+    // Administration : tous les comptes de la fédération (feuille + comptes ouverts) et, pour chacun, ce à quoi il a droit.
+    if (url.pathname === "/auth/admin/comptes" || url.pathname === "/auth/admin/compte") {
+      const r = await req.json().catch(() => ({}));
+      await requireAdmin(env, r.token);
+      const habs = (await env.DB.prepare("SELECT h.email, h.role, g.nom AS groupe, u.nom AS unite FROM habilitations h LEFT JOIN groupes g ON g.id = h.groupe_id LEFT JOIN unites u ON u.id = h.unite_id").all()).results;
+      const users = (await env.DB.prepare("SELECT email, role, name, google, fsggb, created FROM users").all()).results;
+      let ass = []; try { ass = await lignesAssistants(env); } catch {}
+      const parMail = new Map();
+      for (const h of habs) parMail.set(h.email, { email: h.email, role: h.role, groupe: h.groupe || "", unite: h.unite || "", origine: "Feuille « Groupes et unités »" });
+      for (const x of ass) { if (x.expire && x.expire < Date.now()) continue; const e = parMail.get(x.mail) || { email: x.mail, role: x.role || "chef_unite", groupe: x.groupe, unite: x.unite, origine: "" }; e.origine = (e.origine ? e.origine + " + " : "") + "Accès partagé par " + (x.par || "?") + (x.expire ? " (jusqu'au " + fr(x.expire) + ")" : ""); e.assistant = true; parMail.set(x.mail, e); }
+      for (const u of users) { const e = parMail.get(u.email) || { email: u.email, role: u.role, groupe: "", unite: "", origine: "Compte ouvert (aucun accès particulier)" }; if (ROLES.indexOf(normRole(u.role)) > ROLES.indexOf(normRole(e.role))) { e.role = u.role; e.origine = (e.origine && !/aucun accès/.test(e.origine) ? e.origine + " + " : "") + "Rôle donné par l'administrateur"; } e.nom = u.name || ""; e.connu = true; e.google = !!u.google; e.membre = !!u.fsggb; e.cree = u.created; parMail.set(u.email, e); }
+      for (const e of parMail.values()) e.role = normRole(e.role);
+      if (url.pathname === "/auth/admin/comptes") return json(200, { ok: true, comptes: [...parMail.values()].sort((a, b) => a.email.localeCompare(b.email)).slice(0, 3000) });
+      const email = cleanEmail(r.email), c = parMail.get(email); if (!c) throw new Erreur("Compte introuvable.", 404);
+      const rang = ROLES.indexOf(c.role), p = await porteeDonnees(env, email);
+      const documentation = Object.entries(RUBRIQUES).filter(([, d]) => rang >= ROLES.indexOf(d.min)).map(([n]) => n);
+      const membre = c.membre !== false;
+      const g = (await env.DB.prepare("SELECT id FROM groupes WHERE nom = ?1").bind(c.groupe).first()), un = (await env.DB.prepare("SELECT id FROM unites WHERE nom = ?1 AND groupe_id = ?2").bind(c.unite, g ? g.id : "").first());
+      const miens = new Set([g && slug(c.groupe), un && slug(c.unite)].filter(Boolean));
+      const visibleOutil = v => { if (c.role === "admin") return true; const vals = String(v || "").split(/[,;]/).map(x => x.trim()).filter(Boolean); return vals.some(x => { const k = slug(x); return k === "public" ? true : k === "all" ? membre : k === "equipe-nationale" ? rang >= ROLES.indexOf("equipe_nationale") && membre : k === "chefs" ? rang >= ROLES.indexOf("chef_unite") && membre : k === "chefs-de-groupe" ? rang >= ROLES.indexOf("chef_groupe") && membre : k === "admin" ? false : miens.has(k); }); };
+      let outils = []; try { outils = (await lireFeuille(env, "", PLAGE_OUTILS)).filter(l => l[0] && visibleOutil(l[4]) && !/^(1|oui|x|true)$/i.test(String(l[7] || "").trim())).map(l => String(l[0]).trim()); } catch {}
+      const assistants = ass.filter(x => x.par === email && !(x.expire && x.expire < Date.now())).map(x => ({ mail: x.mail, nom: (x.prenom + " " + x.nom).trim() + (x.expire ? " (jusqu'au " + fr(x.expire) + ")" : "") }));
+      return json(200, { ok: true, compte: c, acces: { donnees: p.acces === "tout" ? "Toutes les inscriptions" : p.acces === "groupe" ? "Les inscriptions de son groupe (" + p.groupe + ")" : p.acces === "unite" ? "Les inscriptions de son unité (" + p.unite + ", " + p.groupe + ")" : "Aucune donnée de personnes", documentation, outils, assistants } });
+    }
+    // Préférences de la personne (ex. conditions d'utilisation de ChatGDB déjà acceptées) : suivent le compte, quel que soit l'appareil ou le site.
+    if (url.pathname === "/auth/prefs" || url.pathname === "/auth/prefs/ecrire") {
+      const r = await req.json().catch(() => ({}));
+      const email = await sessionEmail(env, r.token);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS prefs (email TEXT NOT NULL, cle TEXT NOT NULL, valeur TEXT NOT NULL, maj INTEGER NOT NULL, PRIMARY KEY (email, cle))").run();
+      if (url.pathname === "/auth/prefs") { const { results } = await env.DB.prepare("SELECT cle, valeur FROM prefs WHERE email = ?1 LIMIT 100").bind(email).all(); return json(200, { ok: true, prefs: Object.fromEntries(results.map(x => [x.cle, x.valeur])) }); }
+      const cle = String(r.cle || ""), valeur = String(r.valeur === undefined ? "" : r.valeur).slice(0, 500);
+      if (!/^[a-z0-9_.-]{1,60}$/.test(cle)) throw new Erreur("Préférence inconnue.");
+      await env.DB.prepare("INSERT INTO prefs (email, cle, valeur, maj) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(email, cle) DO UPDATE SET valeur = excluded.valeur, maj = excluded.maj").bind(email, cle, valeur, Date.now()).run();
+      return json(200, { ok: true });
     }
     if (url.pathname === "/auth/textes") {
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS textes (orig TEXT PRIMARY KEY, valeur TEXT NOT NULL, maj INTEGER NOT NULL)").run();
