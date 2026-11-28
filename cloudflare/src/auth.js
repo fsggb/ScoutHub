@@ -596,9 +596,13 @@ export async function authRoute(req, env, url, json, erreur) {
           data.push({ range: "Outils!A" + n + ":B" + n, values: [[String(it.nom || l[0] || "").trim(), String(it.description !== undefined ? it.description : l[1] || "").trim()]] });
           data.push({ range: "Outils!F" + n + ":G" + n, values: [[titres.get(String(it.section)) || l[5] || "", Math.max(0, Math.min(999, parseInt(it.ordre, 10) || 0)) + 1]] });
         }
-        if (secs.length) data.push({ range: "Sections!A2:C" + (secs.length + 1), values: secs.map((it, k) => [String(it.nom || "").trim(), k + 1, rangs.get(it.section)]) });
+        if (secs.length) {   // on réécrit la plage en la complétant de lignes vides : jamais d'effacement avant l'écriture
+          let avant = 0; try { avant = (await lireFeuilleBrut(env, "", PLAGE_SECTIONS)).length; } catch {}
+          const lignes = secs.map((it, k) => [String(it.nom || "").trim(), k + 1, rangs.get(it.section)]);
+          while (lignes.length < avant) lignes.push(["", "", ""]);
+          data.push({ range: "Sections!A2:C" + (lignes.length + 1), values: lignes });
+        }
         if (data.length) {
-          if (secs.length) await appelSheets(env, "/values/" + encodeURIComponent("Sections!A2:C100") + ":clear", {});
           await ecrireFeuille(env, data, [PLAGE_OUTILS, PLAGE_SECTIONS]);
           await env.DB.prepare("DELETE FROM dispo_attente").run();
         }

@@ -7,6 +7,14 @@
   $("c-email").textContent = user.email;
   $("c-role").textContent = Hub.ROLE_LABELS[Hub.normRole(user.role)] || "Adhérent";
   $("logout").onclick = () => Hub.logout();
+  $("changer").onclick = () => Hub.logout();
+  const DROITS = { adherent: "Consulter les outils ouverts aux membres et la documentation de votre profil.", parent: "Consulter les outils ouverts aux membres et la documentation de votre profil.",
+    chef_unite: "Consulter les inscriptions de votre unité, imprimer les fiches, utiliser les outils des chefs et la documentation.", chef_groupe: "Consulter les inscriptions de tout votre groupe et de ses unités, imprimer les fiches, utiliser les outils des chefs.",
+    equipe_nationale: "Consulter la documentation et les outils de l’équipe nationale, en plus des droits des chefs.", admin: "Tout : comptes, outils, textes, données, simulation d’un autre profil." };
+  $("c-nom").textContent = user.name || user.email.split("@")[0]; $("c-email2").textContent = user.email;
+  { const a = Hub.avatar(user, "pop-avatar"); a.removeAttribute("href"); a.tabIndex = -1; $("c-avatar").append(a); }
+  $("c-droits").textContent = DROITS[Hub.normRole(user.role)] || DROITS.adherent;
+  $("c-mode").textContent = user.google ? "Compte Google (@fsggb.fr)" : "Code envoyé par e-mail";
 
   function renderMasquees() {
     const ids = Hub.mesMasquees(), box = $("c-masquees"); box.textContent = "";
