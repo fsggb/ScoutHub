@@ -52,7 +52,11 @@
     </div>
     <div id="tab-donnees" hidden>
       <div class="home-head"><div><h2>Données des inscriptions</h2><p class="muted">Copie chiffrée du classeur de la fédération. Les inscriptions se consultent dans l’onglet <a href="inscriptions.html">Inscriptions</a> (vous y voyez tout, ou ce que verrait une adresse de votre choix). Ici : l’état de la synchronisation, rien de personnel.</p></div>
-        <div class="pt-actions"><button class="primary" type="button" id="dn-tout">Tout synchroniser</button> <button class="primary" type="button" id="dn-xlsx" title="Télécharge le classeur complet (tous les onglets) en Excel">Télécharger en Excel (.xlsx)</button> <button class="ghost" type="button" id="dn-export" title="Dépose dans votre Drive un classeur Google identique aux données du serveur">Exporter vers mon Drive</button></div></div>
+        <div class="dn-actions">
+          <button class="dn-btn" type="button" id="dn-tout"><span class="dn-i" aria-hidden="true">⟳</span><span><b>Tout synchroniser</b><small>Relit le classeur Google</small></span></button>
+          <button class="dn-btn" type="button" id="dn-xlsx"><span class="dn-i" aria-hidden="true">⬇</span><span><b>Télécharger en Excel</b><small>Classeur complet, tous les onglets</small></span></button>
+          <button class="dn-btn" type="button" id="dn-export"><span class="dn-i" aria-hidden="true">☁</span><span><b>Copier dans mon Drive</b><small>Copie exacte du classeur</small></span></button>
+        </div></div>
       <p id="dn-etat" class="status" role="status"></p>
       <p class="muted">La <b>feuille Google</b> reste la base de données de référence ; le serveur n’en garde qu’une copie chiffrée pour aller plus vite. « Exporter vers mon Drive » et « Télécharger en Excel » reproduisent exactement le classeur (tous les onglets, même mise en forme) : Google vous demande l’accès à votre Drive au moment du clic.</p>
       <p id="dn-export-etat" class="status" role="status"></p>

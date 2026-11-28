@@ -89,7 +89,7 @@
 .rg-fx-tete h3{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:#8a6d00}
 .rg-fx-eff{font:inherit;font-size:13px;color:#000761;background:none;border:0;cursor:pointer;text-decoration:underline;padding:2px 4px}.rg-fx-eff:hover{color:#1e2472}
 .rg-fx-rech{width:100%;font:inherit;font-size:14px;color:#1f2430;background:#fff;border:1px solid #c9c5b6;border-radius:6px;padding:6px 10px;margin:2px 0 6px}
-.rg-fx-liste{display:flex;flex-direction:column;gap:1px;max-height:34vh;overflow:auto}
+.rg-fx-liste{display:flex;flex-direction:column;gap:1px}
 .rg-fx-ligne{display:flex;align-items:center;gap:8px;width:100%;text-align:left;font:inherit;font-size:15px;color:#1f2430;background:transparent;border:0;border-left:3px solid transparent;border-radius:4px;padding:7px 8px;cursor:pointer}
 .rg-fx-ligne:hover{background:#f3f1ea}.rg-fx-ligne.choisi{background:#e6e6f6;border-left-color:#000761;font-weight:600;color:#000761}
 .rg-fx-ligne:focus-visible{outline:2px solid #000761;outline-offset:-2px}

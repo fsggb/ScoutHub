@@ -12,7 +12,7 @@
   }
   function onglet(actif) {
     for (const n of ["comptes", "acces", "donnees", "simulation", "textes"]) { const sel = n === actif; $("tb-" + n).setAttribute("aria-selected", String(sel)); $("tab-" + n).hidden = !sel; }
-    if (actif === "donnees") etat();
+    if (actif === "donnees") { etat(); chargerGsi(); }
     if (actif === "simulation") adressesSimulables();
     if (actif === "textes") textes();
     if (actif === "acces") acces();
@@ -166,20 +166,22 @@
   $("dn-tout").onclick = () => synchroniser();
   // Export exact du classeur : l'administrateur autorise Google (accès Drive) au moment du clic, et le navigateur copie ou exporte le vrai classeur
   // (tous les onglets, mêmes mises en forme). Le droit n'est demandé qu'à l'administrateur, pour cette action, et n'est pas conservé.
-  const jetonDrive = () => new Promise(async (ok, ko) => {
-    try {
-      if (!window.google || !google.accounts || !google.accounts.oauth2) await new Promise((o, k) => { const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.onload = o; s.onerror = () => k(new Error("Connexion Google indisponible (réseau).")); document.head.append(s); });
-      google.accounts.oauth2.initTokenClient({ client_id: window.SCOUTHUB_GOOGLE_CLIENT_ID, scope: "https://www.googleapis.com/auth/drive", hint: (Hub.user && Hub.user.email) || undefined,
-        callback: r => r.access_token ? ok(r.access_token) : ko(new Error(r.error_description || r.error || "Autorisation refusée.")),
-        error_callback: e => ko(new Error(e && e.type === "popup_closed" ? "Fenêtre d’autorisation fermée." : "Autorisation Google impossible (" + ((e && (e.message || e.type)) || "inconnu") + ")."))
-      }).requestAccessToken({ prompt: "" });
-    } catch (e) { ko(e); }
+  const gsiPret = () => !!(window.google && google.accounts && google.accounts.oauth2);
+  const chargerGsi = () => { if (gsiPret() || document.getElementById("gsi-client")) return; document.head.append(Object.assign(document.createElement("script"), { id: "gsi-client", src: "https://accounts.google.com/gsi/client", async: true })); };
+  // Doit être appelée directement par le clic (sinon le navigateur bloque la fenêtre d'autorisation). « consent » : on redemande toujours, même si la personne était déjà connectée.
+  const jetonDrive = () => new Promise((ok, ko) => {
+    google.accounts.oauth2.initTokenClient({ client_id: window.SCOUTHUB_GOOGLE_CLIENT_ID, scope: "https://www.googleapis.com/auth/drive", hint: (Hub.user && Hub.user.email) || (Hub.cachedUser() || {}).email || undefined,
+      callback: r => r.access_token ? ok(r.access_token) : ko(new Error(r.error_description || r.error || "Autorisation refusée.")),
+      error_callback: e => ko(new Error(e && e.type === "popup_closed" ? "Fenêtre d’autorisation fermée avant la fin." : e && e.type === "popup_failed_to_open" ? "Le navigateur a bloqué la fenêtre Google : autorisez les fenêtres surgissantes pour ce site, puis recommencez." : "Autorisation Google impossible (" + ((e && (e.message || e.type)) || "inconnu") + ")."))
+    }).requestAccessToken({ prompt: "consent" });
   });
   async function classeurExact(action) {
-    const b = $(action === "xlsx" ? "dn-xlsx" : "dn-export"), etat = $("dn-export-etat"); b.disabled = true;
+    const b = $(action === "xlsx" ? "dn-xlsx" : "dn-export"), etat = $("dn-export-etat");
+    if (!gsiPret()) { chargerGsi(); say(etat, "Connexion Google en cours de chargement : cliquez de nouveau dans un instant.", true); return; }
+    b.disabled = true;
     try {
-      say(etat, "Autorisation Google : une fenêtre s’ouvre pour accepter l’accès à votre Drive (une seule fois, pour cette action)…");
-      const [{ id }, jeton] = await Promise.all([api("/donnees/export", { etape: "classeur" }), jetonDrive()]);
+      say(etat, "Une fenêtre Google s’ouvre : choisissez votre compte et acceptez l’accès à votre Drive (demandé uniquement pour cet export).");
+      const demande = jetonDrive(), infos = api("/donnees/export", { etape: "classeur" }); const jeton = await demande, { id } = await infos;
       const h = { authorization: "Bearer " + jeton }, date = new Date().toISOString().slice(0, 10);
       if (action === "xlsx") {
         say(etat, "Export Excel en cours…");

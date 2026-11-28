@@ -147,6 +147,16 @@ function audienceVisible(p, audience) {
 // Rubriques de Documentation lues dans le classeur (feuille, colonnes, qui peut les lire). Le filtrage se fait ICI, côté serveur.
 //  min : rôle minimum (tout membre @fsggb.fr au-dessus de cette marche) ; portee : lignes limitées au groupe / à l'unité de la personne ;
 //  filtre : règle par ligne (colonne « Accès » : TOUS = chefs d'unité et plus, LIMITE = chefs de groupe et plus).
+// Rubrique pilotée uniquement par la feuille : toute rubrique du menu « Documentation » dont l'onglet existe dans le classeur
+// (colonnes : Titre, Lien, Description, Catégorie) s'affiche sans code supplémentaire ; l'audience est celle du menu.
+const COLS_GENERIQUES = ["titre", "lien", "description", "categorie"];
+async function defDe(env, nom) {
+  if (RUBRIQUES[nom]) return RUBRIQUES[nom];
+  if (!nom || nom.length > 60 || /[!':]/.test(nom)) return null;
+  const menu = await lireFeuille(env, "", "Menu!A2:E100").catch(() => []);
+  if (!menu.some(l => l[0] === "Documentation" && String(l[1] || "").trim() === nom)) return null;
+  return { feuille: nom, plage: "A2:D500", min: "chef_unite", cols: COLS_GENERIQUES };
+}
 const RUBRIQUES = {
   "Bibliographie": { feuille: "Bibliographie", plage: "A2:E500", min: "chef_unite", cols: ["branches", "categorie", "titre", "auteur", "remarques"] },
   "Administratif": { feuille: "Documentation", plage: "A2:H500", min: "chef_unite", cols: ["menu", "categorie", "titre", "lien", "etat", "camp", "acces", "remarques"],
@@ -651,7 +661,7 @@ export async function authRoute(req, env, url, json, erreur) {
       const r = await req.json().catch(() => ({}));
       const reel = await sessionEmail(env, r.token);
       if (r.comme && !adminDonnees(env, reel)) throw new Erreur("Simulation réservée à l'administrateur.", 403);
-      const email = r.comme ? cleanEmail(r.comme) : reel, def = RUBRIQUES[String(r.rubrique || "")];
+      const email = r.comme ? cleanEmail(r.comme) : reel, def = await defDe(env, String(r.rubrique || ""));
       if (!def) throw new Erreur("Rubrique inconnue.", 404);
       const p = await profilVue(env, email), rang = ROLES.indexOf(p.role);
       if (!p.membre || rang < ROLES.indexOf(def.min)) throw new Erreur("Cette rubrique ne vous est pas destinée.", 403);
@@ -796,7 +806,7 @@ export async function authRoute(req, env, url, json, erreur) {
     // Sécurité : colonne connue, ligne vérifiée (la valeur actuelle doit être celle que la personne a vue), annulable (journal + ancienne valeur).
     if (url.pathname === "/auth/cellule") {
       const r = await req.json().catch(() => ({}));
-      const email = await requireAdmin(env, r.token), def = RUBRIQUES[String(r.rubrique || "")];
+      const email = await requireAdmin(env, r.token), def = await defDe(env, String(r.rubrique || ""));
       if (!def || r.rubrique === "Lieux de camp") throw new Erreur("Rubrique non modifiable.");
       const n = parseInt(r.n, 10), ci = def.cols.indexOf(String(r.colonne || ""));
       if (!(n >= 2 && n <= 3000) || ci < 0) throw new Erreur("Cellule inconnue.");
@@ -812,7 +822,7 @@ export async function authRoute(req, env, url, json, erreur) {
     // Ajout d'une ligne dans une rubrique (administrateur) : écrite à la fin de la feuille correspondante.
     if (url.pathname === "/auth/ligne/ajouter") {
       const r = await req.json().catch(() => ({}));
-      const email = await requireAdmin(env, r.token), def = RUBRIQUES[String(r.rubrique || "")];
+      const email = await requireAdmin(env, r.token), def = await defDe(env, String(r.rubrique || ""));
       if (!def || r.rubrique === "Lieux de camp") throw new Erreur("Rubrique non modifiable.");
       const v = r.valeurs && typeof r.valeurs === "object" ? r.valeurs : {};
       const DEFAUT = { etat: "Propre", camp: "Non", acces: "" };
@@ -915,7 +925,10 @@ export async function authRoute(req, env, url, json, erreur) {
       const lignes = await lireFeuille(env, "", "Menu!A2:E100");
       const vis = v => { if (p.role === "admin") return true; const k = slug(v || "all") || "all"; return k === "all" ? p.membre : k === "equipe-nationale" ? p.membre && ROLES.indexOf(p.role) >= ROLES.indexOf("equipe_nationale") : false; };
       const lisible = nom => { const d = RUBRIQUES[nom]; return !d || p.role === "admin" || (p.membre && ROLES.indexOf(p.role) >= ROLES.indexOf(d.min)); };
-      return json(200, { ok: true, rubriques: lignes.filter(l => l[0] === rubrique && l[1] && vis(l[4]) && lisible(String(l[1]).trim())).map(l => ({ nom: String(l[1]).trim(), image: String(l[3] || "").trim().slice(0, 200) })) });
+      const visibles = lignes.filter(l => l[0] === rubrique && l[1] && vis(l[4]) && lisible(String(l[1]).trim())).map(l => ({ nom: String(l[1]).trim(), image: String(l[3] || "").trim().slice(0, 200) }));
+      // Rubrique dont l'onglet existe dans le classeur : elle s'ouvre toute seule (voir defDe).
+      await Promise.all(visibles.map(async v => { if (RUBRIQUES[v.nom]) { v.dyn = true; return; } try { await lireFeuille(env, "", "'" + v.nom + "'!A1:A1"); v.dyn = true; } catch { /* pas d'onglet : « Bientôt disponible » */ } }));
+      return json(200, { ok: true, rubriques: visibles });
     }
     if (url.pathname === "/auth/admin/list") {
       await requireAdmin(env, (await req.json().catch(() => ({}))).token);
