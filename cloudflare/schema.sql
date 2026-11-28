@@ -136,3 +136,6 @@ CREATE TABLE IF NOT EXISTS outil_modifs (cle TEXT PRIMARY KEY, nom TEXT, descrip
 
 -- Modifications de disposition en attente d'écriture dans la feuille « Outils » (quand le serveur n'y est pas encore éditeur)
 CREATE TABLE IF NOT EXISTS dispo_attente (cle TEXT PRIMARY KEY, nom TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', section TEXT NOT NULL DEFAULT '', ordre INTEGER);
+
+-- Préférences de la personne (suivent le compte)
+CREATE TABLE IF NOT EXISTS prefs (email TEXT NOT NULL, cle TEXT NOT NULL, valeur TEXT NOT NULL, maj INTEGER NOT NULL, PRIMARY KEY (email, cle));

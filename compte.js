@@ -28,5 +28,6 @@
       li.append(btn); box.append(li);
     });
   }
+
   await Portail.refresh(() => {}); renderMasquees();
 })();

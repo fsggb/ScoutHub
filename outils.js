@@ -7,7 +7,7 @@
 
   const ICONE_OEIL = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   const ICONE_OEIL_BARRE = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.9 17.9A10.9 10.9 0 0 1 12 19C5.5 19 2 12 2 12a19 19 0 0 1 4.1-5.1M9.9 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a19 19 0 0 1-2.2 3.2M1 1l22 22"/></svg>';
-  const adminReel = () => !!Hub.user && Hub.user.role === "admin" && !Hub.simule() && !!window.SCOUTHUB_AUTH_API;   // l'organisation directe des outils n'existe que sur l'intranet
+  const adminReel = () => Hub.edition() && !!window.SCOUTHUB_AUTH_API;   // l'organisation directe n'existe qu'en mode édition   // l'organisation directe des outils n'existe que sur l'intranet
   function tile(a) {
     const link = document.createElement("a"); link.dataset.app = a.id;
     if (adminReel()) { link.draggable = true; link.setAttribute("aria-roledescription", "outil déplaçable"); }
@@ -66,6 +66,7 @@
       link.append(hide);
     }
     // Administrateur : clic droit = menu d'actions (modifier, masquer pour tous, supprimer).
+    if (adminReel()) link.addEventListener("click", ev => { if (!ev.target.closest(".app-hide")) ev.preventDefault(); });   // mode édition : un clic n'ouvre pas l'outil
     if (adminReel()) link.addEventListener("contextmenu", ev => { ev.preventDefault(); menuOutil(ev, a); });
     return link;
   }

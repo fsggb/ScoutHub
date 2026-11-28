@@ -11,14 +11,47 @@
     const o = await r.json().catch(() => ({})); if (!o.ok) throw new Error(o.error && o.error.message || "Erreur."); return o;
   }
   function onglet(actif) {
-    for (const n of ["comptes", "donnees", "simulation", "textes"]) { const sel = n === actif; $("tb-" + n).setAttribute("aria-selected", String(sel)); $("tab-" + n).hidden = !sel; }
+    for (const n of ["comptes", "acces", "donnees", "simulation", "textes"]) { const sel = n === actif; $("tb-" + n).setAttribute("aria-selected", String(sel)); $("tab-" + n).hidden = !sel; }
     if (actif === "donnees") etat();
     if (actif === "simulation") adressesSimulables();
     if (actif === "textes") textes();
+    if (actif === "acces") acces();
   }
   $("tb-donnees").onclick = () => onglet("donnees");
   $("tb-simulation").onclick = () => onglet("simulation");
   $("tb-textes").onclick = () => onglet("textes");
+  $("tb-acces").onclick = () => onglet("acces");
+  // Accès de la fédération : tous les comptes, puis la fiche détaillée de la personne choisie.
+  let comptesFede = null;
+  async function acces() {
+    const corps = $("ac-body"); if (!comptesFede) { say($("ac-etat"), "Chargement…"); try { comptesFede = (await Hub.call("adminComptes")).comptes; } catch (e) { say($("ac-etat"), e.message, true); return; } }
+    const q = $("ac-filtre").value.trim().toLowerCase(); corps.textContent = "";
+    const vus = comptesFede.filter(c => !q || [c.email, c.groupe, c.unite, c.nom, c.origine].join(" ").toLowerCase().includes(q));
+    say($("ac-etat"), vus.length + " compte" + (vus.length > 1 ? "s" : "") + (q ? " affiché" + (vus.length > 1 ? "s" : "") : ""));
+    vus.slice(0, 600).forEach(c => {
+      const tr = document.createElement("tr"); tr.tabIndex = 0; tr.className = "cliquable";
+      [c.email, Hub.ROLE_LABELS[c.role] || c.role, c.groupe || "—", c.unite || "—", c.origine || ""].forEach(t => tr.append(Object.assign(document.createElement("td"), { textContent: t })));
+      tr.onclick = () => fiche(c.email); tr.onkeydown = e => { if (e.key === "Enter") fiche(c.email); };
+      corps.append(tr);
+    });
+  }
+  async function fiche(email) {
+    const z = $("ac-fiche-corps"); z.textContent = "Chargement…"; $("ac-fiche").showModal();
+    try {
+      const o = await Hub.call("adminCompte", { email }), c = o.compte, a = o.acces, el = (t, p, ...k) => { const n = Object.assign(document.createElement(t), p || {}); n.append(...k); return n; };
+      const liste = items => items.length ? el("ul", { className: "ac-liste" }, ...items.map(x => el("li", { textContent: x }))) : el("p", { className: "muted", textContent: "Aucun." });
+      z.textContent = "";
+      z.append(el("h2", { textContent: c.nom || c.email }), el("p", { className: "muted", textContent: c.email }),
+        el("dl", { className: "facts" }, ...[["Rôle", Hub.ROLE_LABELS[c.role] || c.role], ["Groupe", c.groupe || "—"], ["Unité", c.unite || "—"], ["Origine de l’accès", c.origine || "—"], ["Compte", c.connu ? (c.google ? "Ouvert (Google)" : "Ouvert (code par e-mail)") + (c.cree ? ", le " + new Date(c.cree).toLocaleDateString("fr-FR") : "") : "Jamais connecté"]].map(([k, v]) => el("div", {}, el("dt", { textContent: k }), el("dd", { textContent: v })))),
+        el("h3", { textContent: "Données d’inscription" }), el("p", { textContent: a.donnees }),
+        el("h3", { textContent: "Documentation" }), liste(a.documentation),
+        el("h3", { textContent: "Outils visibles (" + a.outils.length + ")" }), liste(a.outils),
+        ...(a.assistants.length ? [el("h3", { textContent: "Assistants" }), liste(a.assistants.map(x => x.nom ? x.nom + " — " + x.mail : x.mail))] : []));
+      const voir = el("button", { type: "button", className: "ghost", textContent: "Voir le site comme cette personne" }); voir.onclick = () => { $("ac-fiche").close(); Hub.simulerComme(c.email); };
+      z.append(voir);
+    } catch (e) { z.textContent = e.message; }
+  }
+  $("ac-fermer").onclick = () => $("ac-fiche").close(); $("ac-filtre").addEventListener("input", acces);
   // Registre des textes modifiés : lecture, et « Rétablir » pour revenir au texte d'origine.
   async function textes() {
     const corps = $("tx-body"); say($("tx-etat"), "Chargement…");
