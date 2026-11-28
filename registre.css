@@ -99,3 +99,6 @@
 .rg-actifs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .rg-chip{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13px;color:#000761;background:#e6e6f6;border:1px solid #c8c8e6;border-radius:4px;padding:4px 8px;cursor:pointer}.rg-chip:hover{background:#d9d9f0}.rg-chip-x{font-size:11px}
 .rg-chip.tout{background:transparent;border-color:transparent;text-decoration:underline}
+
+.rg-fx-titre{all:unset;cursor:pointer;font:inherit;font-weight:700;letter-spacing:.04em;text-transform:uppercase;font-size:12px;color:#8a6d00;display:block;width:100%;padding:2px 0}.rg-fx-titre:hover{color:#000761}.rg-fx-titre:focus-visible{outline:2px solid #000761;outline-offset:2px}
+.rg-fx.replie .rg-fx-liste,.rg-fx.replie .rg-fx-rech{display:none}

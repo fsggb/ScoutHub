@@ -88,7 +88,12 @@
   const valeurs = (niv, libelle) => { const m = new Map(); compat(niv).forEach(r => { const v = r[niv]; if (!v && niv !== "gk" && niv !== "uk") return; if (!m.has(v)) m.set(v, { v, lib: libelle(r), n: 0 }); m.get(v).n += r.n; }); return [...m.values()]; };
   function bloc(niv, titreBloc, items, toutes, extra) {
     const sec = el("section", { className: "rg-fx" });
-    const tete = el("div", { className: "rg-fx-tete" }, el("h3", { textContent: titreBloc })); sec.append(tete);
+    // Bloc repliable (année, groupe, unité) : utile quand il y en a trois (administrateur), pour ne pas faire défiler deux ascenseurs.
+    const cleR = "scouthub.rg.replie." + niv, etatR = () => { try { return sessionStorage.getItem(cleR) === "1"; } catch { return false; } };
+    const titreB = el("button", { type: "button", className: "rg-fx-titre" }), majTitre = () => { titreB.textContent = (sec.classList.contains("replie") ? "▸ " : "▾ ") + titreBloc; titreB.setAttribute("aria-expanded", String(!sec.classList.contains("replie"))); };
+    if (etatR()) sec.classList.add("replie"); majTitre();
+    titreB.onclick = () => { sec.classList.toggle("replie"); try { sessionStorage.setItem(cleR, sec.classList.contains("replie") ? "1" : "0"); } catch {} majTitre(); };
+    const tete = el("div", { className: "rg-fx-tete" }, el("h3", {}, titreB)); sec.append(tete);
     if (items.length > 9) {   // longue liste (groupes, unités) : champ de recherche
       const champ = el("input", { type: "search", className: "rg-fx-rech", placeholder: "Chercher…", autocomplete: "off", value: recherches[niv] || "" }); champ.setAttribute("aria-label", "Chercher dans " + titreBloc.toLowerCase());
       champ.oninput = () => { recherches[niv] = champ.value; remplir(); }; sec.append(champ);

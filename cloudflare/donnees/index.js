@@ -245,8 +245,29 @@ export default {
           return json(200, { ok: true, id, url: info.spreadsheetUrl, proprietaire: "vous (classeur que vous avez choisi)", partage: "", feuilles: feuillesBase.map(x => ({ nom: x.nom, lignes: x.lignes })) });
         }
         // Sinon : classeur créé au nom de l'administrateur (délégation), à défaut dans le Drive du compte de service puis partagé avec lui.
-        // 1) Dans le dossier partagé avec le compte de service (EXPORT_DOSSIER) : visible de l'administrateur, aucune délégation nécessaire.
         let f, proprio = true, erreurs = [];
+        // 0) Un classeur « Export ScoutHub… » déjà présent dans le dossier partagé (créé une fois par l'administrateur, le compte de service ne peut pas en créer :
+        //    il n'a pas d'espace de stockage) : on le réutilise, ses onglets sont remplacés par la copie actuelle.
+        if (env.EXPORT_DOSSIER && !cible) {
+          try {
+            const jl = await jetonGoogle(env, "https://www.googleapis.com/auth/drive.readonly", "");
+            const q = encodeURIComponent("'" + env.EXPORT_DOSSIER + "' in parents and mimeType = 'application/vnd.google-apps.spreadsheet' and name contains 'Export ScoutHub' and trashed = false");
+            const liste = await appel(jl, "https://www.googleapis.com/drive/v3/files?supportsAllDrives=true&includeItemsFromAllDrives=true&orderBy=modifiedTime%20desc&pageSize=1&fields=files(id,name)&q=" + q, null, "GET");
+            if (liste.files && liste.files[0]) {
+              const js = await jetonGoogle(env, "https://www.googleapis.com/auth/spreadsheets", ""), id = liste.files[0].id;
+              const info = await appel(js, "https://sheets.googleapis.com/v4/spreadsheets/" + id + "?fields=spreadsheetUrl,sheets.properties", null, "GET");
+              const reqs = []; const noms = new Set(feuillesBase.map(x => x.nom.slice(0, 90)));
+              for (const sh of info.sheets || []) if (noms.has(sh.properties.title)) reqs.push({ updateCells: { range: { sheetId: sh.properties.sheetId }, fields: "userEnteredValue" } });   // vide l'onglet existant
+              const existants = new Set((info.sheets || []).map(x => x.properties.title));
+              for (const n of noms) if (!existants.has(n)) reqs.push({ addSheet: { properties: { title: n } } });
+              if (reqs.length) await appel(js, "https://sheets.googleapis.com/v4/spreadsheets/" + id + ":batchUpdate", { requests: reqs });
+              await journaliser(env, reel, "export", "creer", 0);
+              return json(200, { ok: true, id, url: info.spreadsheetUrl, proprietaire: "vous (« " + liste.files[0].name + " », dans votre dossier partagé)", partage: "", feuilles: feuillesBase.map(x => ({ nom: x.nom, lignes: x.lignes })) });
+            }
+            erreurs.push("aucun classeur « Export ScoutHub » dans le dossier partagé : créez-en un (vide) dans ce dossier");
+          } catch (e) { erreurs.push("dossier partagé : " + e.message); }
+        }
+        // 1) Création dans le dossier partagé (refusée si le compte de service n'a pas d'espace : à ne tenter qu'en dernier recours)
         if (env.EXPORT_DOSSIER) {
           try {
             const jd = await jetonGoogle(env, "https://www.googleapis.com/auth/drive", "");
@@ -262,7 +283,7 @@ export default {
           try { const jeton = await jetonGoogle(env, SCOPES, sub); f = await appel(jeton, "https://sheets.googleapis.com/v4/spreadsheets", { properties: { title: titre }, sheets: feuillesBase.map(x => ({ properties: { title: x.nom.slice(0, 90) } })) }); f.jeton = jeton; proprio = !!sub; break; }
           catch (e) { erreurs.push((sub ? "à votre nom : " : "compte de service : ") + e.message); }
         }
-        if (!f) return json(200, { ok: false, besoin_cible: true, error: { message: "Google refuse la création automatique du classeur (" + erreurs.join(" ; ") + "). Créez un classeur vide dans votre Drive, partagez-le en « Éditeur » avec le compte de service du serveur, puis collez son lien." } });
+        if (!f) return json(200, { ok: false, besoin_cible: true, error: { message: "Google refuse la création automatique du classeur (" + erreurs.join(" ; ") + "). Le plus simple : créez UNE FOIS un classeur Google vide nommé « Export ScoutHub » dans le dossier partagé avec le compte de service ; les exports suivants le réutiliseront. Sinon, collez le lien d'un classeur vide partagé en « Éditeur » avec le compte de service." } });
         let partage = proprio ? "" : "non";
         if (!proprio) { try { await appel(f.jeton, "https://www.googleapis.com/drive/v3/files/" + f.spreadsheetId + "/permissions?sendNotificationEmail=false", { role: "writer", type: "user", emailAddress: reel }); partage = "oui"; } catch (e) { partage = "échec : " + e.message; } }
         await journaliser(env, reel, "export", "creer", 0);
