@@ -559,6 +559,24 @@ export async function authRoute(req, env, url, json, erreur) {
         if (a.startsWith("u:") && await env.DB.prepare("SELECT 1 FROM unites WHERE id = ?1").bind(a.slice(2)).first()) continue;
         throw new Erreur("Public inconnu : " + a.slice(0, 40));
       }
+      // Nouvelle application : elle est ajoutée à la feuille « Outils » (la feuille pilote la grille) ; sinon, secours : base du serveur.
+      if (section === "outils" && !r.id) {
+        try {
+          const NOMS = { all: "All", chef_unite: "Chefs", chef_groupe: "Chefs de groupe", equipe_nationale: "Equipe nationale", admin: "Admin" };
+          const vis = [];
+          for (const a of aud) {
+            if (NOMS[a]) vis.push(NOMS[a]);
+            else if (a.startsWith("g:")) { const g = await env.DB.prepare("SELECT nom FROM groupes WHERE id = ?1").bind(a.slice(2)).first(); if (g) vis.push(g.nom); }
+            else if (a.startsWith("u:")) { const u = await env.DB.prepare("SELECT nom FROM unites WHERE id = ?1").bind(a.slice(2)).first(); if (u) vis.push(u.nom); }
+          }
+          const brut = await lireFeuilleBrut(env, "", PLAGE_OUTILS), titre = String(r.sectionTitre || "").trim().slice(0, 60);
+          const cles = new Set(brut.map(l => (/^o:/.test(String(l[8] || "").trim()) ? String(l[8]).trim() : "o:" + slug(l[0]))));
+          let cle = "o:" + (slug(nom) || "outil"), k = 1; while (cles.has(cle)) cle = "o:" + slug(nom).slice(0, 90) + "-" + (++k);
+          const ordre = Math.max(0, ...brut.filter(l => String(l[5] || "").trim() === titre).map(l => parseInt(l[6], 10) || 0)) + 1;
+          await ajouterFeuille(env, "Outils!A:J", [nom, desc, String(r.image || "").trim().slice(0, 300), lien, vis.join(", ") || "All", titre, ordre, "", cle, ""], [PLAGE_OUTILS]);
+          return json(200, { ok: true, id: cle.slice(2), cle });
+        } catch (e) { if (!(e instanceof Erreur) || e.message !== "LECTURE_SEULE") throw e; }
+      }
       const id = /^[a-z0-9-]{3,80}$/.test(String(r.id || "")) && await env.DB.prepare("SELECT 1 FROM entrees WHERE id = ?1").bind(r.id).first() ? r.id : (slug(nom) || "entree") + "-" + (await sha256(crypto.randomUUID())).slice(0, 6);
       await env.DB.prepare("INSERT INTO entrees (id, section, nom, description, url, audience, maj) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(id) DO UPDATE SET section = excluded.section, nom = excluded.nom, description = excluded.description, url = excluded.url, audience = excluded.audience, maj = excluded.maj")
         .bind(id, section, nom, desc, lien, aud.join(","), Date.now()).run();
@@ -634,6 +652,12 @@ export async function authRoute(req, env, url, json, erreur) {
     }
     // Textes de l'interface modifiables par l'administrateur (double-clic) : « texte d'origine » → « texte affiché ».
     // Lecture ouverte (ce sont des libellés, rien de sensible) ; écriture réservée à l'administrateur.
+    // Lecture du « portail » : plus de disposition partagée à lire (la feuille « Outils » pilote la grille) ; renvoie seulement si la personne est administratrice.
+    if (url.pathname === "/auth/portail/lire") {
+      const r = await req.json().catch(() => ({}));
+      let admin = false; try { const email = await sessionEmail(env, r.token); const u = await effectif(env, email); admin = !!u && normRole(u.role) === "admin"; } catch {}
+      return json(200, { ok: true, admin, portail: null });
+    }
     if (url.pathname === "/auth/textes") {
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS textes (orig TEXT PRIMARY KEY, valeur TEXT NOT NULL, maj INTEGER NOT NULL)").run();
       const m = new Map(); try { (await lireFeuille(env, "", PLAGE_TEXTES)).forEach(l => { if (l[0] && l[1]) m.set(String(l[0]).trim(), String(l[1]).trim()); }); } catch {}

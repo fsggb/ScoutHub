@@ -39,8 +39,8 @@
       ev.preventDefault(); enreg.disabled = true; etat.textContent = "Enregistrement…"; etat.classList.remove("error");
       const choix = type.value === "g" ? selG.value : type.value === "u" ? selU.value : type.value;
       const inchange = entree && note && choix === (entree.audience[0] || "") && type.value === (/^g:/.test(premier) ? "g" : /^u:/.test(premier) ? "u" : premier);
-      try { const rep = await Hub.call("entreeEcrire", { section, id: entree ? entree.id : undefined, nom: nom[1].value, description: desc[1].value, url: adr[1].value, audience: inchange ? entree.audience : [choix] });
-        if (!entree && sectionId && rep && rep.id) { try { await Hub.call("outilsDisposer", { items: [{ cle: "e:" + rep.id, section: sectionId, ordre: 999 }] }); } catch {} }   // le nouvel outil arrive dans la section où on a cliqué sur « + »
+      try { const rep = await Hub.call("entreeEcrire", { section, sectionTitre: sectionId && window.Portail ? ((Portail.current().sections.find(x => x.id === sectionId) || {}).titre || "") : "", id: entree ? entree.id : undefined, nom: nom[1].value, description: desc[1].value, url: adr[1].value, audience: inchange ? entree.audience : [choix] });
+        if (!entree && sectionId && rep && rep.id && !rep.cle) { try { await Hub.call("outilsDisposer", { items: [{ cle: rep.cle || "e:" + rep.id, section: sectionId, ordre: 999 }] }); } catch {} }   // le nouvel outil arrive dans la section où on a cliqué sur « + »
         fermer(); if (apres) apres(); }
       catch (e) { etat.textContent = e.message; etat.classList.add("error"); enreg.disabled = false; }
     };
