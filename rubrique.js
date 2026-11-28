@@ -51,7 +51,7 @@
       const t = el("table", { className: "rb-table" }, el("thead", {}, el("tr", {}, ...cols.map(c => el("th", { textContent: c[1] })))), el("tbody", {}, ...rs.map(r => el("tr", {}, ...cols.map(c => el("td", { textContent: r[c[0]] || "—" }))))));
       return el("div", { className: "rb-table-wrap" }, t); } }
   };
-  const def = RENDU[nom];
+  const def = RENDU[nom] || (nom && !/^(Bibliographie|Administratif|Revues|Tutos|Agenda Fédé|Lieux de camp)$/.test(nom) ? RENDU["Formulaires"] : null);
   if (!def) { $("rb-outils").hidden = true; $("rb-refus").hidden = false; $("rb-refus").textContent = "Rubrique inconnue."; return; }
 
   // ---------- filtres et recherche ----------

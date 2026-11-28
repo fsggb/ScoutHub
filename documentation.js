@@ -16,8 +16,8 @@
     zone.textContent = "";
     const parNom = new Map(ent.map(e => [norm(e.nom), e])), vus = new Set();
     const DYNAMIQUES = new Set(["Bibliographie", "Administratif", "Revues", "Tutos", "Agenda Fédé", "Lieux de camp"]);
-    const carte = (titre, e, image) => {
-      if (!e && DYNAMIQUES.has(titre)) e = { url: "rubrique.html?r=" + encodeURIComponent(titre), description: "Ouvrir", dyn: true };
+    const carte = (titre, e, image, dyn) => {
+      if (!e && (dyn || DYNAMIQUES.has(titre))) e = { url: "rubrique.html?r=" + encodeURIComponent(titre), description: "Ouvrir", dyn: true };
       const c = document.createElement(e ? "a" : "div"); c.className = "dash-card" + (e ? "" : " a-venir");
       if (e) { c.href = e.url; if (!e.dyn) { c.target = "_blank"; c.rel = "noopener noreferrer"; } }
       const lib = document.createElement("span"); lib.className = "tile-label";
@@ -27,7 +27,7 @@
       if (e && admin) { const b = Object.assign(document.createElement("button"), { type: "button", className: "app-edit", textContent: "✎", title: "Modifier" }); b.setAttribute("aria-label", "Modifier « " + titre + " »"); b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); Entrees.dialogue("documentation", e, dessiner); }; c.append(b); }
       zone.append(c); Hub.fondCarte(c, image);
     };
-    rub.forEach(r => { const e = parNom.get(norm(r.nom)); vus.add(norm(r.nom)); carte(r.nom, e, r.image); });
+    rub.forEach(r => { const e = parNom.get(norm(r.nom)); vus.add(norm(r.nom)); carte(r.nom, e, r.image, r.dyn); });
     ent.filter(e => !vus.has(norm(e.nom))).forEach(e => carte(e.nom, e));
     note.hidden = !!zone.children.length; if (!zone.children.length) note.textContent = "Aucun document ne vous est destiné pour l’instant.";
   }

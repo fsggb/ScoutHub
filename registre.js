@@ -64,7 +64,7 @@
     if (a.erreur || l.erreur) { chargementListe(false); return refus((a.erreur || l.erreur).message); }
     meta = a; arbre = a.arbre; premier = l;
     $("rg-corps").hidden = false;
-    sel = { an: "", gk: "", uk: "" }; q = ""; $("rg-q").value = ""; debut = 0;
+    sel = { an: annees()[0] || "", gk: "", uk: "" }; q = ""; $("rg-q").value = ""; debut = 0;   // par défaut : l'année en cours (la plus récente)
     adapter(); dessiner(); lister(); fil();
     try { history.replaceState(etat(), ""); } catch {}
   }
