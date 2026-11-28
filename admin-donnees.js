@@ -50,22 +50,35 @@
     fac.append(facette("Profil", "role", Hub.ROLE_ORDER.slice().reverse().map(r => ({ v: r, lib: Hub.ROLE_LABELS[r], n: compter("role", "role").get(r) || 0 })).filter(x => x.n)));
     fac.append(facette("Groupe", "groupe", [...compter("groupe", "groupe")].sort((a, b) => a[0].localeCompare(b[0], "fr")).map(([v, n]) => ({ v, lib: v, n }))));
     $("ac-effacer").hidden = !filtres.role && !filtres.groupe; $("ac-effacer").onclick = () => { filtres = { role: "", groupe: "" }; acces(); };
-    corps.textContent = ""; let nb = 0;
-    const entete = (niveau, cle, texte, n) => { const ferme = repliees.has(cle); const tr = el("tr", { className: "ac-niv ac-niv" + niveau }, el("td", { colSpan: 4 }, el("button", { type: "button", className: "ac-plier", textContent: (ferme ? "▸ " : "▾ ") + texte }), el("span", { className: "rg-cnt", textContent: n }))); tr.onclick = () => { ferme ? repliees.delete(cle) : repliees.add(cle); acces(); }; corps.append(tr); return ferme; };
-    const ligne = p => {
-      nb++; const connu = p.mails.some(m => m.connu);
-      const tr = el("tr", { tabIndex: 0, className: "ac-personne" }, el("td", { className: "rg-nom", textContent: p.nom || p.mails[0].a }),
-        el("td", {}, ...p.mails.map(m => el("span", { className: "ac-mail ac-" + (m.t === "officielle" ? "pro" : m.t === "personnelle" ? "perso" : "autre"), title: m.t, textContent: m.a }))),
-        el("td", { textContent: Hub.ROLE_LABELS[p.role] || p.role }), el("td", { className: connu ? "ac-ok" : "rg-vide", textContent: connu ? "● connecté" : "jamais" }));
-      const ouvrirFiche = () => fiche((p.mails.find(m => m.connu) || p.mails[0]).a); tr.onclick = ouvrirFiche; tr.onkeydown = e => { if (e.key === "Enter") ouvrirFiche(); }; tr.oncontextmenu = ev => { ev.preventDefault(); menuCompte(ev, { email: p.mails[0].a }); }; corps.append(tr);
-      p.partages.filter(() => true).forEach(x => corps.append(el("tr", { className: "ac-partage" }, el("td", { className: "ac-indent", textContent: "↳ accès partagé" }), el("td", {}, el("span", { className: "ac-mail ac-autre", textContent: x.a })), el("td", { textContent: x.nom }), el("td", { className: "rg-vide", textContent: x.expire ? "jusqu’au " + new Date(x.expire).toLocaleDateString("fr-FR", { timeZone: "UTC" }) : "sans limite" }))));
+    corps.textContent = "";
+    const initiales = p => (p.nom || p.mails[0].a).split(/[\s.@-]+/).filter(Boolean).slice(0, 2).map(x => x[0]).join("").toUpperCase();
+    // Dossier repliable (groupe ou unité) : un vrai arbre, avec traits de liaison, qui se plie au clic.
+    const dossier = (niveau, cle, icone, texte, n, ...enfants) => {
+      const d = el("details", { className: "ac-d ac-d" + niveau, open: !repliees.has(cle) });
+      d.addEventListener("toggle", () => { if (d.open) repliees.delete(cle); else repliees.add(cle); });
+      d.append(el("summary", {}, el("span", { className: "ac-ico", textContent: icone }), el("span", { className: "ac-tit", textContent: texte }), el("span", { className: "rg-cnt", textContent: n })), el("div", { className: "ac-enf" }, ...enfants)); return d;
+    };
+    const personne = p => {
+      const connu = p.mails.some(m => m.connu);
+      const li = el("div", { className: "ac-p", tabIndex: 0, role: "button", title: "Ouvrir la fiche" },
+        el("span", { className: "ac-av ac-av-" + p.role, textContent: initiales(p) }),
+        el("div", { className: "ac-pc" }, el("div", { className: "ac-pl" }, el("strong", { textContent: p.nom || p.mails[0].a }), el("span", { className: "ac-role", textContent: Hub.ROLE_LABELS[p.role] || p.role })),
+          el("div", { className: "ac-mails" }, ...p.mails.map(m => el("span", { className: "ac-mail ac-" + (m.t === "officielle" ? "pro" : m.t === "personnelle" ? "perso" : "autre"), title: m.t, textContent: m.a })))),
+        el("span", { className: connu ? "ac-ok" : "rg-vide", textContent: connu ? "● connecté" : "jamais" }), el("span", { className: "ac-fl", textContent: "›", "aria-hidden": "true" }));
+      const ouvrirFiche = () => fiche((p.mails.find(m => m.connu) || p.mails[0]).a); li.onclick = ouvrirFiche; li.onkeydown = e => { if (e.key === "Enter") ouvrirFiche(); }; li.oncontextmenu = ev => { ev.preventDefault(); menuCompte(ev, { email: p.mails[0].a }); };
+      const bloc = el("div", { className: "ac-pb" }, li);
+      p.partages.forEach(x => bloc.append(el("div", { className: "ac-part" }, el("span", { textContent: "↳ accès partagé : " }), el("span", { className: "ac-mail ac-autre", textContent: x.a }), el("span", { className: "muted", textContent: " " + (x.nom || "") + (x.expire ? " · jusqu’au " + new Date(x.expire).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }) : "") }))));
+      return bloc;
     };
     const parGroupe = new Map(); personnesFede.filter(p => ok(p)).forEach(p => { if (!parGroupe.has(p.groupe)) parGroupe.set(p.groupe, new Map()); const g = parGroupe.get(p.groupe); if (!g.has(p.unite)) g.set(p.unite, []); g.get(p.unite).push(p); });
+    const racine = el("div", { className: "ac-arbre" });
     for (const [gNom, unites] of [...parGroupe].sort((a, b) => (a[0] === "Hors feuille") - (b[0] === "Hors feuille") || a[0].localeCompare(b[0], "fr"))) {
       const total = [...unites.values()].reduce((t, l) => t + l.length, 0);
-      if (entete(1, "g:" + gNom, gNom, total)) continue;
-      for (const [uNom, ps] of unites) { if (uNom) { if (entete(2, "u:" + gNom + "|" + uNom, uNom.replace(gNom.split(" : ")[0] + " : ", ""), ps.length)) continue; } ps.forEach(ligne); }
+      const enfants = [...unites].map(([uNom, ps]) => uNom ? dossier(2, "u:" + gNom + "|" + uNom, "👥", uNom.replace(gNom.split(" : ")[0] + " : ", ""), ps.length, ...ps.map(personne)) : el("div", {}, ...ps.map(personne)));
+      racine.append(dossier(1, "g:" + gNom, "📁", gNom, total, ...enfants));
     }
+    if (!parGroupe.size) racine.append(el("p", { className: "muted", textContent: "Aucune personne ne correspond." }));
+    corps.append(racine);
     $("ac-compte").textContent = personnesFede.filter(p => ok(p)).length + " personne" + (personnesFede.filter(p => ok(p)).length > 1 ? "s" : "");
   }
   function initStats() {
@@ -151,47 +164,39 @@
     catch (e) { say($("dn-etat"), e.message, true); }
   }
   $("dn-tout").onclick = () => synchroniser();
-  // Téléchargement en .xlsx : la copie du serveur est lue par morceaux puis assemblée dans le navigateur (aucun droit Google nécessaire).
-  async function exportExcel() {
-    const b = $("dn-xlsx"), etat = $("dn-export-etat"); b.disabled = true;
+  // Export exact du classeur : l'administrateur autorise Google (accès Drive) au moment du clic, et le navigateur copie ou exporte le vrai classeur
+  // (tous les onglets, mêmes mises en forme). Le droit n'est demandé qu'à l'administrateur, pour cette action, et n'est pas conservé.
+  const jetonDrive = () => new Promise(async (ok, ko) => {
     try {
-      say(etat, "Préparation…");
-      if (!window.XLSX) await new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload = ok; s.onerror = () => ko(new Error("Bibliothèque Excel indisponible (connexion ?).")); document.head.append(s); });
-      const classeur = XLSX.utils.book_new(); let total = 0; const noms = (await api("/donnees/export", { etape: "liste" })).feuilles;
-      for (const nom of noms) {
-        let debut = 0, ent = []; const lignes = [];
-        while (debut !== null) {
-          const o = await api("/donnees/export", { etape: "lire", feuille: nom, debut });
-          ent = o.entetes; o.lignes.forEach(l => { while (lignes.length + 2 < l.rang) lignes.push([]); lignes.push(l.v); }); total += o.lignes.length; debut = o.suivant; say(etat, "Lecture de « " + nom + " »… " + total.toLocaleString("fr-FR") + " lignes");
-        }
-        XLSX.utils.book_append_sheet(classeur, XLSX.utils.aoa_to_sheet([ent, ...lignes]), String(nom).slice(0, 31));
+      if (!window.google || !google.accounts || !google.accounts.oauth2) await new Promise((o, k) => { const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.onload = o; s.onerror = () => k(new Error("Connexion Google indisponible (réseau).")); document.head.append(s); });
+      google.accounts.oauth2.initTokenClient({ client_id: window.SCOUTHUB_GOOGLE_CLIENT_ID, scope: "https://www.googleapis.com/auth/drive", hint: (Hub.user && Hub.user.email) || undefined,
+        callback: r => r.access_token ? ok(r.access_token) : ko(new Error(r.error_description || r.error || "Autorisation refusée.")),
+        error_callback: e => ko(new Error(e && e.type === "popup_closed" ? "Fenêtre d’autorisation fermée." : "Autorisation Google impossible (" + ((e && (e.message || e.type)) || "inconnu") + ")."))
+      }).requestAccessToken({ prompt: "" });
+    } catch (e) { ko(e); }
+  });
+  async function classeurExact(action) {
+    const b = $(action === "xlsx" ? "dn-xlsx" : "dn-export"), etat = $("dn-export-etat"); b.disabled = true;
+    try {
+      say(etat, "Autorisation Google : une fenêtre s’ouvre pour accepter l’accès à votre Drive (une seule fois, pour cette action)…");
+      const [{ id }, jeton] = await Promise.all([api("/donnees/export", { etape: "classeur" }), jetonDrive()]);
+      const h = { authorization: "Bearer " + jeton }, date = new Date().toISOString().slice(0, 10);
+      if (action === "xlsx") {
+        say(etat, "Export Excel en cours…");
+        const r = await fetch("https://www.googleapis.com/drive/v3/files/" + id + "/export?mimeType=" + encodeURIComponent("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), { headers: h });
+        if (!r.ok) throw new Error(r.status === 403 ? "Google refuse l’export (classeur trop gros pour l’export direct, ou accès manquant) : utilisez « Exporter vers mon Drive »." : "Google a répondu " + r.status + ".");
+        const url = URL.createObjectURL(await r.blob()), a = Object.assign(document.createElement("a"), { href: url, download: "intranet-fsggb-" + date + ".xlsx" }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+        say(etat, "Fichier Excel téléchargé : c’est le classeur complet, avec tous ses onglets.");
+      } else {
+        say(etat, "Copie du classeur dans votre Drive…");
+        const r = await fetch("https://www.googleapis.com/drive/v3/files/" + id + "/copy?fields=id,webViewLink&supportsAllDrives=true", { method: "POST", headers: { ...h, "content-type": "application/json" }, body: JSON.stringify({ name: "Export intranet FSGGB " + date }) });
+        const o = await r.json().catch(() => ({})); if (!r.ok) throw new Error((o.error && o.error.message) || "Google a répondu " + r.status + ".");
+        etat.textContent = ""; etat.append("Copie créée dans votre Drive : ", Object.assign(document.createElement("a"), { href: o.webViewLink, target: "_blank", rel: "noopener", textContent: "ouvrir le classeur" }));
       }
-      XLSX.writeFile(classeur, "export-intranet-" + new Date().toISOString().slice(0, 10) + ".xlsx");
-      say(etat, "Fichier téléchargé (" + total.toLocaleString("fr-FR") + " lignes). Vous pouvez le glisser dans votre Drive.");
     } catch (e) { say(etat, "Export impossible : " + e.message, true); } finally { b.disabled = false; }
   }
-  $("dn-xlsx").onclick = exportExcel;
-
-  // Export : un classeur Google dans le Drive de l'administrateur, copie exacte des données du serveur (créé puis rempli par morceaux).
-  $("dn-export").onclick = async () => {
-    const b = $("dn-export"), etat = $("dn-export-etat"); b.disabled = true;
-    try {
-      say(etat, "Création du classeur…");
-      let cible = ""; let c;
-      try { c = await api("/donnees/export", { etape: "creer" }); }
-      catch (e0) {
-        if (!/classeur|Google refuse/.test(e0.message)) throw e0;
-        cible = prompt(e0.message + "\n\nLien du classeur vide partagé avec le compte de service :") || ""; if (!cible) { say(etat, e0.message, true); return; }
-        c = await api("/donnees/export", { etape: "creer", cible });
-      } let total = 0; const sommeLignes = c.feuilles.reduce((t, f) => t + f.lignes, 0);
-      for (const f of c.feuilles) {
-        let debut = 0;
-        while (debut !== null) { const o = await api("/donnees/export", { etape: "ecrire", id: c.id, feuille: f.nom, debut }); total += o.fait; debut = o.suivant; say(etat, "Export de « " + f.nom + " »… " + total.toLocaleString("fr-FR") + " / " + sommeLignes.toLocaleString("fr-FR") + " lignes"); }
-      }
-      try { window.open(c.url, "_blank", "noopener"); } catch {}
-      etat.textContent = ""; etat.append("Export terminé (" + total.toLocaleString("fr-FR") + " lignes) : ", Object.assign(document.createElement("a"), { href: c.url, target: "_blank", rel: "noopener", textContent: "ouvrir le classeur dans Google Drive" }), c.partage && c.partage !== "oui" && c.partage !== "" ? " (partage : " + c.partage + ")" : "", ". Propriétaire : " + c.proprietaire + ".");
-    } catch (e) { say(etat, "Export impossible : " + e.message, true); } finally { b.disabled = false; }
-  };
+  $("dn-xlsx").onclick = () => classeurExact("xlsx");
+  $("dn-export").onclick = () => classeurExact("drive");
 
   // ---------- simulation : voir TOUT le site comme une adresse (saisie libre, reconnaissance automatique) ----------
   const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;

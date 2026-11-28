@@ -82,6 +82,7 @@
 
   // ---------- affichage : dossiers, puis icônes ou liste ----------
   function icone(it) { return /youtu/i.test(it.lien || it.video || "") ? "▶" : /\.pdf|fichier|Revues_Files/i.test(it.fichier || it.lien || "") ? "PDF" : it.lien ? "↗" : "📖"; }
+  const tailleLisible = o => o < 1024 ? o + " o" : o < 1048576 ? Math.round(o / 1024) + " Ko" : (o / 1048576).toFixed(o < 10485760 ? 1 : 0).replace(".", ",") + " Mo";
   function rendre(items, ctx) {
     const mode = (() => { try { return localStorage.getItem("scouthub.docs.mode") || "icones"; } catch { return "icones"; } })();
     const recherche = !!(ctx.recherche && ctx.recherche()), edition = Hub.edition();
@@ -91,8 +92,11 @@
       const src = it.mini || vignetteYoutube(it.video || it.lien) || it.miniature || "";
       const cadre = el("div", { className: "ex-mini" }); if (src) { const im = el("img", { alt: "", loading: "lazy", decoding: "async" }); im.onerror = () => { im.remove(); cadre.textContent = icone(it); }; im.src = src; cadre.append(im); } else cadre.textContent = icone(it);
       const sous = (recherche || plat) && it.chemin && it.chemin.length && recherche ? it.chemin.join(" › ") : it.sous;
+      const taille = el("span", { className: "ex-taille" });
+      if (mode === "liste" && it.mini && /\/miniature\//.test(it.mini)) fetch(it.mini.replace("/miniature/", "/taille/"), { credentials: "same-origin" }).then(r => r.ok ? r.json() : null).then(o => { if (o && o.size) taille.textContent = tailleLisible(o.size); }).catch(() => {});
       const carte = el("div", { className: "ex-item" + (ouvrable ? " ouvrable" : ""), tabIndex: 0, role: "button" }, cadre,
         el("div", { className: "ex-texte" }, el("strong", { textContent: sansMarques(it.titre) }), ...(sous ? [el("small", { className: "muted", textContent: sous })] : []), ...(it.desc ? [riche(el("div", { className: "ex-resume" }), it.desc)] : [])));
+      if (mode === "liste") carte.append(taille);
       const agir = () => { if (ctx.verrou && Date.now() < ctx.verrou) return; if (edition) dialogueEdition(it, ctx, ctx.rafraichir); else if (it.fichier && intranet()) ouvrir("/fichier/" + it.fichier.split("/").map(encodeURIComponent).join("/"), it.titre, ctx); else if (it.video || it.lien) ouvrir(it.video || it.lien, it.titre, ctx); else fiche(it); };
       carte.onclick = agir; carte.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); agir(); } };
       if (edition) carte.title = "Cliquer pour modifier"; return carte;

@@ -9,8 +9,10 @@
   $("logout").onclick = () => Hub.logout();
   // Onglets de la page : Profil, Mes applications, Session (les anciens liens « Réglages » ouvrent « Mes applications »)
   const panneau = p => { document.querySelectorAll("[data-panneau]").forEach(s => { s.hidden = s.dataset.panneau !== p; }); document.querySelectorAll("#c-tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.p === p))); try { history.replaceState(null, "", p === "profil" ? location.pathname : "#" + p); } catch {} };
-  document.querySelectorAll("#c-tabs button").forEach(b => { b.onclick = () => panneau(b.dataset.p); });
-  panneau(location.hash === "#mes-applications" || location.hash === "#applis" ? "applis" : location.hash === "#session" ? "session" : "profil");
+  const ouvrirP = p => { panneau(p); if (p === "chatgdb" && !$("c-cg").src) $("c-cg").src = "/ChatGDB/?integre=1&reglages=1"; };
+  document.querySelectorAll("#c-tabs button").forEach(b => { b.onclick = () => ouvrirP(b.dataset.p); });
+  if (Hub.tabs(user).some(t => /chatgdb/i.test(t[2] || ""))) $("c-tab-chatgdb").hidden = false;
+  ouvrirP(location.hash === "#mes-applications" || location.hash === "#applis" ? "applis" : location.hash === "#session" ? "session" : location.hash === "#chatgdb" && !$("c-tab-chatgdb").hidden ? "chatgdb" : "profil");
   $("changer").onclick = () => Hub.logout();
   const DROITS = { adherent: "Consulter les outils ouverts aux membres et la documentation de votre profil.", parent: "Consulter les outils ouverts aux membres et la documentation de votre profil.",
     chef_unite: "Consulter les inscriptions de votre unité, imprimer les fiches, utiliser les outils des chefs et la documentation.", chef_groupe: "Consulter les inscriptions de tout votre groupe et de ses unités, imprimer les fiches, utiliser les outils des chefs.",
