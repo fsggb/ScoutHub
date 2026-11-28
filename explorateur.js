@@ -29,19 +29,20 @@
   }
   const vignetteYoutube = u => { const y = idYoutube(u); return y ? "https://img.youtube.com/vi/" + y + "/hqdefault.jpg" : ""; };
 
-  // ---------- visionneuse : le document s'ouvre dans l'interface ----------
-  function ouvrir(url, titre) {
+  // ---------- visionneuse : le document s'ouvre dans l'interface, en conservant l'en-tête, le fil d'Ariane et les panneaux ----------
+  function ouvrir(url, titre, ctx) {
     const src = urlIntegree(url);
     if (!src) { window.open(url, "_blank", "noopener"); return; }
-    document.getElementById("ex-visio")?.remove();
-    const v = el("div", { id: "ex-visio", className: "ex-visio", role: "dialog", ariaModal: "true", ariaLabel: titre || "Document" });
-    const fermer = () => { v.remove(); document.removeEventListener("keydown", cle); };
-    const cle = e => { if (e.key === "Escape") fermer(); };
-    const externe = el("a", { className: "ghost small", href: /^\/fichier\//.test(url) ? url : url, target: "_blank", rel: "noopener", textContent: "Ouvrir dans un onglet" });
-    v.append(el("header", {}, el("strong", { textContent: titre || "Document" }), el("span", { className: "ex-esp" }), externe, el("button", { type: "button", className: "ghost small", textContent: "Fermer ✕", onclick: fermer })),
+    const main = document.getElementById("main"); if (!main) { window.open(url, "_blank", "noopener"); return; }
+    document.getElementById("ex-page")?.remove();
+    const cacher = [...main.children].filter(n => !n.hidden); cacher.forEach(n => { n.dataset.exCache = "1"; n.hidden = true; });
+    const page = el("section", { id: "ex-page", className: "ex-page" });
+    const retour = () => { page.remove(); main.querySelectorAll("[data-ex-cache]").forEach(n => { n.hidden = false; delete n.dataset.exCache; }); if (ctx && ctx.fil) ctx.fil(); removeEventListener("keydown", cle); };
+    const cle = e => { if (e.key === "Escape" && !e.target.closest("input,textarea,[contenteditable]")) retour(); };
+    page.append(el("div", { className: "ex-entete" }, el("button", { type: "button", className: "ghost small", textContent: "← Retour", onclick: retour }), el("strong", { textContent: titre || "Document" }), el("span", { className: "ex-esp" }), el("a", { className: "ghost small", href: url, target: "_blank", rel: "noopener", textContent: "Ouvrir dans un onglet" })),
       el("iframe", { src, title: titre || "Document", allow: "autoplay; fullscreen; encrypted-media", allowFullscreen: true }));
-    v.addEventListener("click", e => { if (e.target === v) fermer(); });
-    document.body.append(v); document.addEventListener("keydown", cle);
+    main.append(page); addEventListener("keydown", cle);
+    if (ctx && ctx.filDoc) ctx.filDoc(titre || "Document", retour);   // fil d'Ariane : … › titre du document
   }
 
   // ---------- fiche d'un élément sans document (livre…) ----------
@@ -74,33 +75,62 @@
     };
   }
 
-  // ---------- affichage : icônes ou liste ----------
+  // ---------- affichage : dossiers, puis icônes ou liste ----------
   function icone(it) { return /youtu/i.test(it.lien || it.video || "") ? "▶" : /\.pdf|fichier|Revues_Files/i.test(it.fichier || it.lien || "") ? "PDF" : it.lien ? "↗" : "📖"; }
   function rendre(items, ctx) {
     const mode = (() => { try { return localStorage.getItem("scouthub.docs.mode") || "icones"; } catch { return "icones"; } })();
+    const recherche = !!(ctx.recherche && ctx.recherche()), chemin = recherche ? [] : (ctx.chemin || []), d = chemin.length, edition = Hub.edition();
+    const dansLeDossier = recherche ? items : items.filter(it => chemin.every((c, i) => (it.chemin || [])[i] === c));
+    const dossiers = new Map(), fichiers = [];
+    dansLeDossier.forEach(it => { const ch = it.chemin || []; if (!recherche && ch.length > d) { const k = ch[d]; dossiers.set(k, (dossiers.get(k) || 0) + 1); } else fichiers.push(it); });
     const zone = el("div", { className: "ex ex-" + mode });
-    const groupes = new Map(); items.forEach(it => { const k = it.groupe || "Autres"; if (!groupes.has(k)) groupes.set(k, []); groupes.get(k).push(it); });
-    for (const [g, its] of groupes) {
-      const s = el("section", { className: "rb-groupe" }, el("h2", { textContent: g })), liste = el("div", { className: mode === "liste" ? "ex-liste" : "ex-grille" });
-      its.forEach(it => {
-        const edition = Hub.edition(), ouvrable = !!(it.lien || it.fichier || it.video);
+    if (dossiers.size) {
+      const g = el("div", { className: "ex-grille ex-dossiers" });
+      [...dossiers].sort((a, b) => a[0].localeCompare(b[0], "fr")).forEach(([nom, n]) => {
+        const c = el("div", { className: "ex-item ex-dossier ouvrable", tabIndex: 0, role: "button" }, el("div", { className: "ex-mini ex-dos" }, "📁"), el("div", { className: "ex-texte" }, el("strong", { textContent: nom }), el("small", { className: "muted", textContent: n + " élément" + (n > 1 ? "s" : "") })));
+        const aller = () => { ctx.chemin = [...chemin, nom]; ctx.rafraichir(); if (ctx.fil) ctx.fil(); };
+        c.onclick = aller; c.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); aller(); } }; g.append(c);
+      });
+      zone.append(g);
+    }
+    if (fichiers.length) {
+      const liste = el("div", { className: mode === "liste" ? "ex-liste" : "ex-grille" });
+      fichiers.forEach(it => {
+        const ouvrable = !!(it.lien || it.fichier || it.video);
         const src = it.mini || vignetteYoutube(it.video || it.lien) || it.miniature || "";
         const cadre = el("div", { className: "ex-mini" }); if (src) { const im = el("img", { alt: "", loading: "lazy", decoding: "async" }); im.onerror = () => { im.remove(); cadre.textContent = icone(it); }; im.src = src; cadre.append(im); } else cadre.textContent = icone(it);
+        const sous = recherche && it.chemin && it.chemin.length ? it.chemin.join(" › ") : it.sous;
         const carte = el("div", { className: "ex-item" + (ouvrable ? " ouvrable" : ""), tabIndex: 0, role: "button" }, cadre,
-          el("div", { className: "ex-texte" }, el("strong", { textContent: sansMarques(it.titre) }), ...(it.sous ? [el("small", { className: "muted", textContent: it.sous })] : []), ...(it.desc ? [riche(el("div", { className: "ex-resume" }), it.desc)] : [])));
-        const agir = () => { if (edition) dialogueEdition(it, ctx, ctx.rafraichir); else if (it.fichier && intranet()) ouvrir("/fichier/" + it.fichier.split("/").map(encodeURIComponent).join("/"), it.titre); else if (it.video || it.lien) ouvrir(it.video || it.lien, it.titre); else fiche(it); };
+          el("div", { className: "ex-texte" }, el("strong", { textContent: sansMarques(it.titre) }), ...(sous ? [el("small", { className: "muted", textContent: sous })] : []), ...(it.desc ? [riche(el("div", { className: "ex-resume" }), it.desc)] : [])));
+        const agir = () => { if (edition) dialogueEdition(it, ctx, ctx.rafraichir); else if (it.fichier && intranet()) ouvrir("/fichier/" + it.fichier.split("/").map(encodeURIComponent).join("/"), it.titre, ctx); else if (it.video || it.lien) ouvrir(it.video || it.lien, it.titre, ctx); else fiche(it); };
         carte.onclick = agir; carte.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); agir(); } };
         if (edition) carte.title = "Cliquer pour modifier"; liste.append(carte);
       });
-      s.append(liste); zone.append(s);
+      zone.append(liste);
     }
+    if (!dossiers.size && !fichiers.length) zone.append(el("p", { className: "rb-refus", textContent: "Ce dossier est vide." }));
     return zone;
   }
-  function barreMode(rafraichir) {
+  // ---------- ajout d'un élément (administrateur, mode édition) ----------
+  function dialogueAjout(ctx, valeursInitiales) {
+    const d = el("dialog", { className: "entree-dlg ex-edition" }), f = el("form", { method: "dialog" });
+    const LIB = { branches: "Branches", categorie: "Catégorie (dossier)", titre: "Titre", auteur: "Auteur / éditeur", remarques: "Description", menu: "Thème (dossier)", lien: "Lien", nom: "Nom", numero: "Numéro", fichier: "Fichier", type: "Type (dossier)", video: "Vidéo (lien)", miniature: "Miniature", description: "Description", etat: "État", camp: "Camp", acces: "Accès" };
+    const champs = {}; f.append(el("h2", { textContent: "Ajouter un élément" }));
+    ctx.colonnes.forEach(c => { champs[c] = /^(remarques|description)$/.test(c) ? el("textarea", { rows: 4 }) : el("input", { type: "text", maxLength: 2000 }); champs[c].value = (valeursInitiales && valeursInitiales[c]) || ""; f.append(el("label", { textContent: LIB[c] || c }), champs[c]); });
+    const statut = el("p", { className: "status", role: "status" }), ok = el("button", { type: "submit", className: "primary", textContent: "Ajouter" }), non = el("button", { type: "button", className: "ghost", textContent: "Annuler" });
+    f.append(statut, el("div", { className: "dlg-actions" }, non, ok)); d.append(f); document.body.append(d); d.showModal(); non.onclick = () => { d.close(); d.remove(); }; d.addEventListener("close", () => d.remove());
+    f.onsubmit = async ev => { ev.preventDefault(); ok.disabled = true; statut.textContent = "Ajout…";
+      try { const v = {}; ctx.colonnes.forEach(c => { v[c] = champs[c].value.trim(); }); await Hub.call("ligneAjouter", { rubrique: ctx.rubrique, valeurs: v }); d.close(); d.remove(); if (ctx.recharger) ctx.recharger(); } catch (e) { statut.textContent = e.message; ok.disabled = false; } };
+  }
+  function barreMode(rafraichir, ctx) {
     if (document.getElementById("ex-mode")) return;
     const b = el("div", { id: "ex-mode", className: "ex-mode", role: "group", ariaLabel: "Affichage" }), mode = () => { try { return localStorage.getItem("scouthub.docs.mode") || "icones"; } catch { return "icones"; } };
-    [["icones", "▦", "Icônes"], ["liste", "☰", "Liste"]].forEach(([m, sym, lib]) => { const x = el("button", { type: "button", className: "ghost small", textContent: sym + " " + lib, ariaPressed: String(mode() === m) }); x.onclick = () => { try { localStorage.setItem("scouthub.docs.mode", m); } catch {} b.querySelectorAll("button").forEach(y => y.setAttribute("aria-pressed", String(y === x))); rafraichir(); }; b.append(x); });
+    [["icones", "▦", "Icônes"], ["liste", "☰", "Liste"]].forEach(([m, sym, lib]) => { const x = el("button", { type: "button", className: "ghost small", textContent: sym + " " + lib, ariaPressed: String(mode() === m) }); x.onclick = () => { try { localStorage.setItem("scouthub.docs.mode", m); } catch {} b.querySelectorAll("button[aria-pressed]").forEach(y => y.setAttribute("aria-pressed", String(y === x))); rafraichir(); }; b.append(x); });
+    if (Hub.edition() && ctx) {   // mode édition : ajouter un élément dans le dossier ouvert
+      const INIT = { Administratif: ["menu", "categorie"], Bibliographie: ["categorie"], Revues: ["nom"], Tutos: ["type"] };
+      b.append(el("button", { type: "button", className: "barre-btn", textContent: "+ Élément", onclick: () => { const v = {}; (INIT[ctx.rubrique] || []).forEach((c, i) => { if (ctx.chemin[i]) v[c] = ctx.chemin[i]; }); dialogueAjout(ctx, v); } }));
+    }
     const o = document.getElementById("rb-outils"); if (o) o.append(b);
   }
-  window.Explorateur = { rendre, ouvrir, riche, sansMarques, barreMode, urlIntegree };
+  window.Explorateur = { rendre, ouvrir, riche, sansMarques, barreMode, urlIntegree, dialogueAjout };
 })();

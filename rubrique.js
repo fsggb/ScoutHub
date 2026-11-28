@@ -21,7 +21,14 @@
     const im = el("img", { className: cls || "rb-vignette", alt: "", loading: "lazy", decoding: "async" }); im.onerror = () => im.remove(); im.src = "/miniature/" + r.mini; return im;
   };
   let lignes = [], f1 = "", f2 = "", colonnesApi = [];
-  const ctx = () => ({ rubrique: nom, colonnes: colonnesApi, rafraichir: () => afficher() });
+  // Contexte de l'explorateur (un seul objet : le dossier ouvert est conservé d'un affichage à l'autre)
+  const ctxObj = { rubrique: nom, chemin: [], rafraichir: () => afficher(), recherche: () => $("rb-q").value.trim(), recharger: () => location.reload() };
+  Object.defineProperty(ctxObj, "colonnes", { get: () => colonnesApi });
+  const baseFil = () => [{ label: "Accueil", href: "index.html" }, { label: "Documentation", href: "documentation.html" }];
+  const aller = n => { ctxObj.chemin = ctxObj.chemin.slice(0, n); afficher(); ctxObj.fil(); };
+  ctxObj.fil = () => { const c = ctxObj.chemin, it = [...baseFil(), { label: nom || "Rubrique", ...(c.length ? { onClick: () => aller(0) } : {}) }]; c.forEach((x, i) => it.push({ label: x, ...(i < c.length - 1 ? { onClick: () => aller(i + 1) } : {}) })); Hub.renderFil(it); };
+  ctxObj.filDoc = (titre, retour) => { const c = ctxObj.chemin, it = [...baseFil(), { label: nom || "Rubrique", onClick: () => { retour(); aller(0); } }]; c.forEach((x, i) => it.push({ label: x, onClick: () => { retour(); aller(i + 1); } })); it.push({ label: titre }); Hub.renderFil(it); };
+  const ctx = () => ctxObj;
   const MOIS = t => { const m = String(t).match(/^\s*(\d+)/); return m ? +m[1] : 99; };
   const ORDRE_MOIS = n => (n >= 9 ? n - 9 : n + 3);   // l'année scoute commence en septembre
   const grouper = (rs, cle) => { const m = new Map(); rs.forEach(r => { const k = cle(r) || "Autres"; if (!m.has(k)) m.set(k, []); m.get(k).push(r); }); return m; };
@@ -29,10 +36,10 @@
 
   // ---------- présentations ----------
   const RENDU = {
-    "Bibliographie": { filtres: [["branches", "Toutes les branches"], ["categorie", "Toutes les catégories"]], dessiner: rs => Explorateur.rendre(rs.map(r => ({ brut: r, titre: r.titre, groupe: r.categorie, sous: [r.auteur, r.branches && "Branches : " + r.branches].filter(Boolean).join(" · "), desc: r.remarques })), ctx()) },
-    "Administratif": { filtres: [["menu", "Tous les thèmes"], ["categorie", "Toutes les catégories"]], dessiner: rs => Explorateur.rendre(rs.map(r => ({ brut: r, titre: r.titre, groupe: [r.menu, r.categorie].filter(Boolean).join(" › "), lien: r.lien, desc: r.remarques, mini: surIntranet && r.mini ? "/miniature/" + r.mini : "" })), ctx()) },
-    "Revues": { filtres: [["nom", "Toutes les revues"]], dessiner: rs => Explorateur.rendre([...rs].sort((a, b) => (parseInt(b.numero, 10) || 0) - (parseInt(a.numero, 10) || 0)).map(r => ({ brut: r, titre: r.nom + (r.numero ? " n° " + r.numero : ""), groupe: r.nom, fichier: r.fichier, mini: surIntranet && r.mini ? "/miniature/" + r.mini : "" })), ctx()) },
-    "Tutos": { filtres: [["type", "Tous les types"]], dessiner: rs => Explorateur.rendre(rs.map(r => ({ brut: r, titre: r.nom, groupe: r.type, video: r.video, lien: r.lien, desc: r.description, miniature: surIntranet && /^appsheet\//i.test(r.miniature || "") ? "/img/" + encChemin(r.miniature) : "" })), ctx()) },
+    "Bibliographie": { filtres: [["branches", "Toutes les branches"], ["categorie", "Toutes les catégories"]], dessiner: rs => Explorateur.rendre(rs.map(r => ({ brut: r, titre: r.titre, chemin: [r.categorie].filter(Boolean), sous: [r.auteur, r.branches && "Branches : " + r.branches].filter(Boolean).join(" · "), desc: r.remarques })), ctx()) },
+    "Administratif": { filtres: [["menu", "Tous les thèmes"], ["categorie", "Toutes les catégories"]], dessiner: rs => Explorateur.rendre(rs.map(r => ({ brut: r, titre: r.titre, chemin: [r.menu, r.categorie].filter(Boolean), lien: r.lien, desc: r.remarques, mini: surIntranet && r.mini ? "/miniature/" + r.mini : "" })), ctx()) },
+    "Revues": { filtres: [["nom", "Toutes les revues"]], dessiner: rs => Explorateur.rendre([...rs].sort((a, b) => (parseInt(b.numero, 10) || 0) - (parseInt(a.numero, 10) || 0)).map(r => ({ brut: r, titre: r.nom + (r.numero ? " n° " + r.numero : ""), chemin: [r.nom].filter(Boolean), fichier: r.fichier, mini: surIntranet && r.mini ? "/miniature/" + r.mini : "" })), ctx()) },
+    "Tutos": { filtres: [["type", "Tous les types"]], dessiner: rs => Explorateur.rendre(rs.map(r => ({ brut: r, titre: r.nom, chemin: [r.type].filter(Boolean), video: r.video, lien: r.lien, desc: r.description, miniature: surIntranet && /^appsheet\//i.test(r.miniature || "") ? "/img/" + encChemin(r.miniature) : "" })), ctx()) },
     "Agenda Fédé": { filtres: [["type", "Tous les types"], ["personne", "Toutes les personnes"]], dessiner: rs => {
       const z = el("div"); const mois = [...grouper(rs, r => r.mois).entries()].sort((a, b) => ORDRE_MOIS(MOIS(a[0])) - ORDRE_MOIS(MOIS(b[0])));
       for (const [m, items] of mois) z.append(el("section", { className: "rb-groupe" }, el("h2", { textContent: m }), el("div", { className: "rb-liste" }, ...items.map(r => el("div", { className: "rb-ligne" }, el("div", { className: "rb-t" }, el("b", { textContent: r.tache }), el("small", { textContent: r.description })), el("span", {}, el("span", { className: "rb-puce", textContent: r.type || "" }), el("span", { className: "rb-puce", textContent: r.personne || "" }), el("span", { textContent: /^(true|vrai|oui|x|1)$/i.test(r.faite) ? "✓ faite" : "○ à faire" })))))));
@@ -63,7 +70,7 @@
   $("rb-q").oninput = afficher;
   try {
     const rep = await reponse; if (rep.e) throw rep.e; const o = rep.o;
-    lignes = o.lignes; colonnesApi = o.colonnes || []; filtres(); afficher(); if (nom !== "Agenda Fédé" && nom !== "Lieux de camp") Explorateur.barreMode(afficher);
+    lignes = o.lignes; colonnesApi = o.colonnes || []; filtres(); afficher(); if (nom !== "Agenda Fédé" && nom !== "Lieux de camp") { Explorateur.barreMode(afficher, ctxObj); ctxObj.fil(); }
     if (o.portee === "groupe") $("rb-sous").textContent = "Les lieux de votre groupe."; else if (o.portee === "unite") $("rb-sous").textContent = "Les lieux de votre unité.";
   } catch (e) { $("rb-contenu").textContent = ""; $("rb-outils").hidden = true; $("rb-refus").hidden = false; $("rb-refus").textContent = /ne vous est pas destin/.test(e.message) ? "Cette rubrique ne vous est pas destinée." : "Impossible d’afficher cette rubrique : " + e.message; }
 })();

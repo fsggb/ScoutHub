@@ -101,7 +101,7 @@
   // Registre des textes modifiés : lecture, et « Rétablir » pour revenir au texte d'origine.
   async function textes() {
     try {
-      const j = await Hub.call("journal"), LIB = { texte: "Texte modifié", outil: "Outil modifié", disposition: "Réorganisation", "partage+": "Accès partagé", "partage-": "Accès retiré", cellule: "Cellule modifiée" };
+      const j = await Hub.call("journal"), LIB = { texte: "Texte modifié", outil: "Outil modifié", disposition: "Réorganisation", "partage+": "Accès partagé", "partage-": "Accès retiré", cellule: "Cellule modifiée", "ligne+": "Élément ajouté" };
       const jb = $("jr-body"); jb.textContent = "";
       j.actions.forEach(x => { let d = {}; try { d = JSON.parse(x.detail); } catch {} const tr = document.createElement("tr"); [new Date(x.ts).toLocaleString("fr-FR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }), x.email, LIB[x.type] || x.type, Object.entries(d).filter(([, v]) => v !== "" && v !== undefined).map(([k, v]) => k + " : " + v).join(" · ").slice(0, 160)].forEach(t => tr.append(Object.assign(document.createElement("td"), { textContent: t }))); jb.append(tr); });
     } catch { /* journal indisponible */ }
