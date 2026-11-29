@@ -233,7 +233,8 @@ export default {
     const appExt = /^(ScoutMap|CathIA|ScoutDraft|ScoutCAD)\//.test(cle);   // applications publiées seules sur GitHub Pages : servies sous le même site
     const r = await fetch((appExt ? "https://fsggb.github.io/" : PROD) + cle + url.search, { method: req.method, headers: propre, redirect: "follow" });
     const h = new Headers(r.headers); h.delete("set-cookie"); h.set("cache-control", "private, no-store"); for (const [k, v] of Object.entries(SECURITE)) h.set(k, v);
-    return avecVignette(new Response(r.body, { status: r.status, headers: h }));
+    const rep = new Response(r.body, { status: r.status, headers: h });
+    return /^ScoutMap\//.test(cle) ? rep : avecVignette(rep);   // ScoutMap : pas de pastille de retour (elle gênait l'interface et s'imprimait avec les cartes)
   }
 };
 
