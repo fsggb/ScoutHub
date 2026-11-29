@@ -280,7 +280,7 @@
 
     // Mode édition (administrateur) : tant qu'il est désactivé, la page se comporte normalement (un clic ouvre l'outil, rien ne se déplace) ;
     // activé, on peut glisser, double-cliquer pour renommer, faire un clic droit, et un clic sur un outil ne l'ouvre plus.
-    edition() { try { return localStorage.getItem("scouthub.edition") === "1" && !!Hub.user && Hub.normRole(Hub.user.role) === "admin" && !simule(); } catch { return false; } },
+    edition() { try { return !matchMedia("(max-width: 820px)").matches && localStorage.getItem("scouthub.edition") === "1" && !!Hub.user && Hub.normRole(Hub.user.role) === "admin" && !simule(); } catch { return false; } },
     basculerEdition() { try { localStorage.setItem("scouthub.edition", Hub.edition() ? "0" : "1"); } catch {} location.reload(); },
 
 
