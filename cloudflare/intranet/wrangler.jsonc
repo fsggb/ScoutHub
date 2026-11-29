@@ -16,6 +16,6 @@
     // Dossier Drive des images (contient aussi la base AppSheet : lecture seule, sous-dossier Images/ uniquement)
     "DRIVE_IMAGES_ID": "1DSywQqe-QnEDSO7q1Pb2-HD33Maafm7p",
     // Applications extérieures branchées sur la connexion unifiée : identifiant (= « aud » de auth/wrangler.jsonc) → adresse de base.
-    "APPS_EXTERNES": "{}"
+    "APPS_EXTERNES": "{\"exemple\":\"https://intranet.fsggb.workers.dev/exemple-sso.html\"}"
   }
 }

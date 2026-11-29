@@ -5,8 +5,10 @@ export const b64url = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/
 
 export function cors(env, origine) {
   const ok = String(env.ORIGINES || "").split(",").map(s => s.trim()).filter(Boolean);
+  // Applications extérieures branchées sur la connexion unifiée (APPS_ORIGINES) : elles peuvent appeler les trois routes SSO (voir auth/index.js).
+  const apps = String(env.APPS_ORIGINES || "").split(",").map(s => s.trim()).filter(Boolean);
   return {
-    "Access-Control-Allow-Origin": ok.includes(origine) ? origine : ok[0] || "null",
+    "Access-Control-Allow-Origin": ok.includes(origine) || apps.includes(origine) ? origine : ok[0] || "null",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Allow-Headers": "content-type, x-scouthub-jeton",
     "Access-Control-Max-Age": "86400",

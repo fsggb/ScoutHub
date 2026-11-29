@@ -22,7 +22,9 @@ const gestionnaire = {
     if (req.method === "GET" && url.pathname === "/") return json(200, { ok: true, service: "auth" });
     if (req.method !== "POST") return erreur(405, "Méthode refusée.");
     const serveurAServeur = !origine && (url.pathname === "/auth/echange/valider" || url.pathname === "/auth/session/valider");
-    if (!serveurAServeur && !String(env.ORIGINES || "").split(",").map(s => s.trim()).includes(origine)) return erreur(403, "Origine refusée.");
+    // Applications extérieures (APPS_ORIGINES) : seulement les trois routes de la connexion unifiée, jamais le reste de l'API.
+    const routeSso = ["/auth/echange/valider", "/auth/me", "/auth/logout"].includes(url.pathname) && String(env.APPS_ORIGINES || "").split(",").map(s => s.trim()).includes(origine);
+    if (!serveurAServeur && !routeSso && !String(env.ORIGINES || "").split(",").map(s => s.trim()).includes(origine)) return erreur(403, "Origine refusée.");
     if (url.pathname.startsWith("/auth/")) return authRoute(req, env, url, json, erreur);
     return erreur(404, "Adresse inconnue.");
   }

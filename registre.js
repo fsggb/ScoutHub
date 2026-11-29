@@ -145,11 +145,13 @@
       chargementListe(false);
       total = o.total; const cols = colonnes(), t = $("rg-table"), tr = el("tr");
       t.tHead.textContent = ""; t.tBodies[0].textContent = "";
-      const tout = el("input", { type: "checkbox", title: "Tout sélectionner", ariaLabel: "Tout sélectionner" }); tout.onchange = () => { choisies = new Set(tout.checked ? o.lignes.map((_, i) => i) : []); t.tBodies[0].querySelectorAll("input.rg-cb").forEach((c, i) => { c.checked = tout.checked; }); majLot(); };
+      const tout = el("input", { type: "checkbox", title: "Tout sélectionner", ariaLabel: "Tout sélectionner" }); tout.onchange = () => { choisies = new Set(tout.checked ? courantes.map((_, i) => i) : []); t.tBodies[0].querySelectorAll("input.rg-cb").forEach(c => { c.checked = tout.checked; }); majLot(); };
       tr.append(el("th", { className: "rg-col-cb" }, tout));
       cols.forEach(c => tr.append(el("th", { textContent: c }))); t.tHead.append(tr);
-      courantes = o.lignes; choisies = new Set(); fermerFiche(); barreLot();
-      o.lignes.forEach((l, i) => {
+      courantes = []; choisies = new Set(); fermerFiche(); barreLot();
+      // Tout s'affiche d'un seul tenant : la première page tout de suite, le reste se charge à la suite, en dessous, sans bouton.
+      const ajouter = lignes => lignes.forEach(l => {
+        const i = courantes.length; courantes.push(l);
         const r = el("tr"); r.tabIndex = 0;
         const cb = el("input", { type: "checkbox", className: "rg-cb", ariaLabel: "Sélectionner cette fiche" }); cb.onclick = ev => ev.stopPropagation(); cb.onchange = () => { cb.checked ? choisies.add(i) : choisies.delete(i); majLot(); };
         r.append(el("td", { className: "rg-col-cb" }, cb));
@@ -157,15 +159,20 @@
         r.onclick = () => ouvrirFiche(i); r.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ouvrirFiche(i); } };
         t.tBodies[0].append(r);
       });
-      $("rg-compte").textContent = total.toLocaleString("fr-FR") + (q ? " résultat" : " inscription") + (total > 1 ? "s" : "");
-      $("rg-page").textContent = total ? (debut + 1) + "–" + Math.min(debut + PAGE, total) + " sur " + total.toLocaleString("fr-FR") : "Aucun résultat";
-      $("rg-prec").disabled = debut <= 0; $("rg-suiv").disabled = debut + PAGE >= total;
+      ajouter(o.lignes);
+      const compte = () => { $("rg-compte").textContent = (courantes.length < total ? courantes.length.toLocaleString("fr-FR") + " sur " + total.toLocaleString("fr-FR") + (q ? " résultats…" : " inscriptions…") : total.toLocaleString("fr-FR") + (q ? " résultat" : " inscription") + (total > 1 ? "s" : "")); };
+      compte();
       $("rg-note").hidden = !o.tronque; $("rg-note").textContent = o.tronque ? "La recherche porte sur les 1 500 premières lignes de la sélection : choisissez un groupe ou une unité pour la préciser." : "";
+      while (courantes.length < total) {
+        const suite = await api("/donnees/lire", { an: sel.an, gk: sel.gk, uk: sel.uk, q, debut: courantes.length, limite: PAGE });
+        if (mon !== sequence) return;   // la sélection a changé pendant le chargement
+        if (!suite.lignes.length) break;
+        ajouter(suite.lignes); compte();
+      }
+      majLot();
     } catch (e) { if (mon === sequence) { chargementListe(false); $("rg-compte").textContent = ""; refus(e.message); } }
   }
   $("rg-q").oninput = () => { clearTimeout(minuteur); minuteur = setTimeout(() => { q = $("rg-q").value.trim(); debut = 0; lister(); }, 350); };
-  $("rg-prec").onclick = () => { debut = Math.max(0, debut - PAGE); lister(); };
-  $("rg-suiv").onclick = () => { debut += PAGE; lister(); };
 
 
   // ---------- impression de plusieurs fiches : sélection, page entière ou toute la sélection ----------
