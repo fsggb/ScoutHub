@@ -34,15 +34,14 @@
       </aside>
       <div class="auth-main">
         <a class="auth-back" id="auth-back" href="index.html">← Retour aux applications</a>
-        <p class="auth-invite"><a id="invite-lien" href="outils.html">Continuer en tant qu’invité</a> <small class="muted">— outils publics seulement, aucune donnée de la fédération</small></p>
         <p class="label">Espace de travail FSGGB</p>
         <h1 id="auth-title">Connexion</h1>
-        <p class="auth-why">Avec Google, tout compte peut se connecter (accès membre) ; les applications réservées aux adresses <b>@fsggb.fr</b> (ChatGDB, bibliothèque…) restent elles réservées à la fédération. Sans compte, les applications publiques restent accessibles.</p>
+        <p class="auth-why">Toutes les adresses <b>@fsggb.fr</b> sont des comptes Google : connectez-vous avec Google.</p>
         <div id="g-block" class="g-block" hidden>
           <div id="g-btn" class="g-btn"></div>
-          <p class="g-or"><span>ou avec une adresse e-mail @fsggb.fr</span></p>
         </div>
         <p id="g-diag" class="hint g-diag" hidden></p>
+        <details id="auth-autre" class="auth-autre"><summary>Pas de compte Google ? Recevoir un code par e-mail</summary>
         <form id="auth-form" novalidate>
           <div id="step-mail">
             <label for="email">Adresse e-mail @fsggb.fr</label>
@@ -59,6 +58,8 @@
           <p id="auth-status" class="status" role="status" aria-live="polite"></p>
           <p class="auth-trust">Pas d’inscription ni de mot de passe : un code à usage unique prouve votre adresse (5 essais par code).</p>
         </form>
+        </details>
+        <p class="auth-invite"><a id="invite-lien" class="auth-invite-btn" href="outils.html">Continuer en tant qu’invité</a><small class="muted">Outils publics seulement, aucune donnée de la fédération.</small></p>
       </div>
     </section>
 
@@ -73,6 +74,7 @@
     </section>
   </main>
   <script src="config.js"></script>
+  <script>(() => { const d = document.getElementById("auth-autre"); if (d && !window.SCOUTHUB_GOOGLE_CLIENT_ID) d.open = true; })();</script>
   <script src="common.js"></script>
   <script src="/ChatGDB/panneau.js" data-contexte="accueil"></script>
   <script>(() => { const a = document.getElementById("invite-lien"); if (a && window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET) a.href = "https://fsggb.github.io/ScoutHub/outils.html"; })();</script>

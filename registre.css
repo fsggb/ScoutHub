@@ -37,7 +37,7 @@
 .rg-fiche{border:0;border-radius:16px;padding:22px 24px;max-width:min(640px,94vw);width:100%;background:#fff;color:#1f2430;box-shadow:0 20px 60px #0006}.rg-fiche::backdrop{background:#0008}
 .rg-fiche h2{margin:0 0 12px;font-size:20px}.rg-fiche dl{display:grid;grid-template-columns:minmax(120px,38%) 1fr;gap:6px 14px;margin:0;max-height:62vh;overflow:auto}
 .rg-fiche dt{color:#5a5d6a;font-size:13px}.rg-fiche dd{margin:0;overflow-wrap:anywhere}.rg-fiche a{color:#000761}.rg-fiche-actions{text-align:right;margin:16px 0 0}
-@media (max-width:820px){.rg-corps{grid-template-columns:1fr;grid-template-rows:none;height:auto}.rg-poignee{display:none}.rg-lateral{max-height:42vh;height:auto;margin-bottom:12px}.rg-liste{height:auto}.rg-table-wrap{max-height:70vh;flex:none}}
+@media screen and (max-width:820px){.rg-corps{grid-template-columns:1fr;grid-template-rows:none;height:auto}.rg-poignee{display:none}.rg-lateral{max-height:42vh;height:auto;margin-bottom:12px}.rg-liste{height:auto}.rg-table-wrap{max-height:70vh;flex:none}}
 
 .rg-recherche-arbre{display:flex;gap:6px;margin:0 0 8px}.rg-recherche-arbre input{flex:1;min-width:0;font:inherit;font-size:14px;color:#1f2430;background:#fff;border:1px solid #c9c5b6;border-radius:6px;padding:7px 10px}
 .rg-replier{flex:none;width:34px;border:1px solid #c9c5b6;border-radius:6px;background:#fff;color:#3a3d4a;cursor:pointer;font-size:16px}.rg-replier:hover{background:#eeeef8}
@@ -75,7 +75,7 @@
 .rg-champs dt,.rg-champs dd{grid-column:auto}
 .rg-champs{display:block;columns:2 240px;column-gap:28px}.rg-champs dt{break-after:avoid}.rg-champs dd{break-inside:avoid;margin-bottom:8px}
 .rg-pied-impr{display:none;margin-top:24px;color:#6a6c79;font-size:12px;text-align:center}
-@media (max-width:880px){.rg-carte{margin:10px 6px;padding:16px}.rg-detail:not([hidden]){position:fixed;inset:56px 0 0 0;z-index:40;border-radius:0;height:auto}}
+@media screen and (max-width:880px){.rg-carte{margin:10px 6px;padding:16px}.rg-detail:not([hidden]){position:fixed;inset:56px 0 0 0;z-index:40;border-radius:0;height:auto}}
 @media print{
   .topbar,.fil,.rail,.bottom-tabs,#sim-bandeau,.rg-titre,.rg-lateral,.rg-poignee,.rg-liste,.rg-detail-tete,.rg-docs{display:none!important}
   body,main,.rg-shell{padding:0!important;margin:0!important;background:#fff!important}.rg-corps{display:block!important;height:auto!important}
