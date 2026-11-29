@@ -167,7 +167,7 @@ export default {
       if (!o || !o.ok) return erreur(401, "Session invalide.");
       return reponseJson(200, { ok: true }, { "set-cookie": cookie(env, jeton, (+env.SESSION_JOURS || 14) * 86400) });
     }
-    const cle0 = (p === "/" ? "index.html" : p.replace(/^\//, ""));
+    const cle0 = (p === "/" ? "index.html" : p.replace(/^\/(ScoutHub\/)?/, ""));   // « /ScoutHub/common.js » (appelé par les applications) = « common.js »
     if (lecture && PUBLICS.has(cle0)) return fichier(cle0, false, req);
     if (lecture && cle0 === "config.js" && !(await session(req, env))) {   // sans session : seulement l'identité (pas la liste des applications)
       const reduit = String(FICHIERS["config.js"].data).split("\n").filter(l => CONFIG_PUBLIQUE.test(l)).join("\n");
@@ -176,7 +176,9 @@ export default {
 
     // ----- contrôle de session : rien d'autre ne part sans elle -----
     const s = await session(req, env);
-    if (!s) {
+    // ScoutMap est ouvert à tous, visiteurs sans compte compris (temporaire, à la demande de l'administrateur) : l'application est publique sur GitHub Pages, aucun en-tête de session ne lui est transmis.
+    const ouvertATous = lecture && /^\/ScoutMap(\/|$)/.test(p);
+    if (!s && !ouvertATous) {
       if (lecture && /text\/html|\*\/\*/.test(req.headers.get("accept") || "*/*") && !/\.(js|css|png|jpe?g|svg|json|webmanifest)$/.test(p))
         return new Response(null, { status: 302, headers: { location: "/index.html?next=" + encodeURIComponent((p + url.search).replace(/^\//, "")), "cache-control": "no-store", "set-cookie": cookie(env, "", 0) } });
       return erreur(401, "Connexion requise.");

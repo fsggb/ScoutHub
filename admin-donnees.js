@@ -11,16 +11,18 @@
     const o = await r.json().catch(() => ({})); if (!o.ok) throw new Error(o.error && o.error.message || "Erreur."); return o;
   }
   function onglet(actif) {
-    for (const n of ["comptes", "acces", "donnees", "simulation", "textes"]) { const sel = n === actif; $("tb-" + n).setAttribute("aria-selected", String(sel)); $("tab-" + n).hidden = !sel; }
+    for (const n of ["comptes", "acces", "droits", "donnees", "simulation", "textes"]) { const sel = n === actif; $("tb-" + n).setAttribute("aria-selected", String(sel)); $("tab-" + n).hidden = !sel; }
     if (actif === "donnees") { etat(); chargerGsi(); }
     if (actif === "simulation") adressesSimulables();
     if (actif === "textes") textes();
     if (actif === "acces") acces();
+    if (actif === "droits") droits();
   }
   $("tb-donnees").onclick = () => onglet("donnees");
   $("tb-simulation").onclick = () => onglet("simulation");
   $("tb-textes").onclick = () => onglet("textes");
   $("tb-acces").onclick = () => onglet("acces");
+  $("tb-droits").onclick = () => onglet("droits");
   // Accès de la fédération : même présentation que les inscriptions (filtres repliables à gauche, liste, fiche qui remplace la liste).
   let arbre = null, personnesFede = [], filtres = { role: "", groupe: "" }, repliees = new Set();
   const el = (t, p, ...k) => { const n = Object.assign(document.createElement(t), p || {}); n.append(...k); return n; };
@@ -80,6 +82,26 @@
     if (!parGroupe.size) racine.append(el("p", { className: "muted", textContent: "Aucune personne ne correspond." }));
     corps.append(racine);
     $("ac-compte").textContent = personnesFede.filter(p => ok(p)).length + " personne" + (personnesFede.filter(p => ok(p)).length > 1 ? "s" : "");
+  }
+  // « Qui voit quoi » : tableau profils × ressources, calculé par le serveur à partir des feuilles du classeur.
+  let matrice = null;
+  async function droits() {
+    const t = $("dr-table"), F = $("dr-filtre");
+    if (!matrice) { say($("dr-etat"), "Chargement…"); try { matrice = await Hub.call("adminDroits"); } catch (e) { say($("dr-etat"), e.message, true); return; } say($("dr-etat"), ""); F.oninput = droits; }
+    const q = F.value.trim().toLowerCase(), SYM = { oui: ["✓", "accès"], selon: ["◐", "selon le groupe ou l’unité"], non: ["–", "pas d’accès"] };
+    t.textContent = "";
+    const tete = el("tr", {}, el("th", { className: "dr-nom", textContent: "" }));
+    matrice.profils.forEach(p => tete.append(el("th", { className: "dr-p" }, el("b", { textContent: p.nom }), el("small", { textContent: (p.comptes ? p.comptes + " compte" + (p.comptes > 1 ? "s" : "") : p.note || "") }))));
+    t.append(el("thead", {}, tete));
+    const corps = el("tbody"); let groupe = "";
+    matrice.lignes.filter(l => !q || (l.nom + " " + l.groupe + " " + l.detail).toLowerCase().includes(q)).forEach(l => {
+      if (l.groupe !== groupe) { groupe = l.groupe; corps.append(el("tr", { className: "dr-g" }, el("th", { colSpan: matrice.profils.length + 1, textContent: groupe }))); }
+      const tr = el("tr", {}, el("th", { className: "dr-nom", scope: "row" }, el("span", { textContent: l.nom }), ...(l.detail ? [el("small", { textContent: l.detail })] : [])));
+      l.acces.forEach((a, i) => tr.append(el("td", { className: "dr-" + a, title: matrice.profils[i].nom + " : " + SYM[a][1] }, el("span", { className: "dr-c dr-" + a, textContent: SYM[a][0] }))));
+      corps.append(tr);
+    });
+    if (!corps.children.length) corps.append(el("tr", {}, el("td", { colSpan: matrice.profils.length + 1, className: "muted", textContent: "Aucun résultat." })));
+    t.append(corps);
   }
   function initStats() {
     const bar = $("ac-stats"); bar.textContent = ""; const par = {}; personnesFede.forEach(p => { par[p.role] = (par[p.role] || 0) + 1; });

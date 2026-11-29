@@ -15,7 +15,7 @@
   <header class="topbar" id="bar"></header>
   <main class="shell rg-shell" id="main" hidden>
     <h1>Administration</h1><p class="muted">Comptes, affichage du portail et données de la fédération</p>
-    <div class="atabs" role="tablist"><button type="button" role="tab" id="tb-comptes" aria-selected="false" hidden>Comptes</button><button type="button" role="tab" id="tb-acces" aria-selected="false">Accès de la fédération</button><button type="button" role="tab" id="tb-donnees" aria-selected="false">Données</button><button type="button" role="tab" id="tb-simulation" aria-selected="false" hidden>Simulation</button><button type="button" role="tab" id="tb-textes" aria-selected="false">Historique</button></div>
+    <div class="atabs" role="tablist"><button type="button" role="tab" id="tb-comptes" aria-selected="false" hidden>Comptes</button><button type="button" role="tab" id="tb-acces" aria-selected="false">Accès de la fédération</button><button type="button" role="tab" id="tb-droits" aria-selected="false">Qui voit quoi</button><button type="button" role="tab" id="tb-donnees" aria-selected="false">Données</button><button type="button" role="tab" id="tb-simulation" aria-selected="false" hidden>Simulation</button><button type="button" role="tab" id="tb-textes" aria-selected="false">Historique</button></div>
     <div id="tab-comptes" hidden>
     <div class="home-head">
       <div><h2>Comptes utilisateurs</h2></div>
@@ -33,6 +33,13 @@
     </section>
     </div>
 
+    <div id="tab-droits" hidden>
+      <div class="home-head"><div><h2>Qui voit quoi</h2><p class="muted">Pour chaque type de personne, ce qu’elle peut ouvrir. Tout se règle dans le classeur Google (feuilles Outils, Menu, Groupes et unités) ; cette page se met à jour toute seule.</p></div></div>
+      <div class="dr-legende" aria-label="Légende"><span><i class="dr-c dr-oui">✓</i> accès</span><span><i class="dr-c dr-selon">◐</i> selon le groupe ou l’unité de la personne</span><span><i class="dr-c dr-non">–</i> pas d’accès</span></div>
+      <p id="dr-etat" class="status" role="status"></p>
+      <div class="dr-outils"><input id="dr-filtre" class="rg-recherche" type="search" placeholder="Chercher un outil, une rubrique, une page…" aria-label="Chercher" autocomplete="off"></div>
+      <div class="dr-wrap"><table class="dr-table" id="dr-table"></table></div>
+    </div>
     <div id="tab-acces" hidden>
       <div class="ac-stats" id="ac-stats" aria-label="Statistiques"></div>
       <p id="ac-etat" class="status" role="status"></p>

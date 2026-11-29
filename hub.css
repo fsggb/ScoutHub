@@ -459,3 +459,16 @@ body:has(.rail.etendu) .ex-page{left:240px}@media (max-width:879px){.ex-page{top
 .auth-autre{margin:14px 0 0;border-top:1px solid #e7e4dc;padding-top:10px}.auth-autre>summary{cursor:pointer;color:#000761;font-size:14.5px;padding:6px 0;list-style:none}.auth-autre>summary::before{content:"▸ ";color:#6b6f86}.auth-autre[open]>summary::before{content:"▾ "}
 .auth-invite{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin:18px 0 0}.auth-invite-btn{display:inline-block;padding:9px 16px;border:1px solid #cfcbe6;border-radius:999px;background:#fff;color:#2a2670;text-decoration:none;font-size:14.5px}
 @media (max-width:820px){.auth-why{margin:6px 0 12px}.auth-aside,.auth-side{display:none}}
+
+/* Qui voit quoi */
+.dr-legende{display:flex;flex-wrap:wrap;gap:16px;margin:6px 0 10px;font-size:14px;color:#3a3d4a}.dr-legende span{display:inline-flex;align-items:center;gap:6px}
+.dr-outils{margin:0 0 10px}.dr-wrap{overflow:auto;border:1px solid #e0dccd;border-radius:12px;background:#fff;max-height:calc(100dvh - 300px)}
+.dr-table{border-collapse:separate;border-spacing:0;width:100%;min-width:720px}
+.dr-table thead th{position:sticky;top:0;z-index:3;background:#f4f2ea;padding:10px 8px;text-align:center;border-bottom:2px solid #d9d6ee;font-weight:600}.dr-table thead th b{display:block;font-size:14px}.dr-table thead th small{display:block;color:#6b6f86;font-size:12px;font-weight:400}
+.dr-table .dr-nom{position:sticky;left:0;z-index:2;background:#fff;text-align:left;padding:8px 12px;min-width:210px;max-width:320px;font-weight:600;border-right:1px solid #eceaf5}.dr-table thead .dr-nom{z-index:4;background:#f4f2ea}
+.dr-nom small{display:block;font-weight:400;color:#6b6f86;font-size:12.5px;margin-top:1px}
+.dr-table td{text-align:center;padding:6px 8px;border-bottom:1px solid #f0eee6}.dr-table tbody tr:hover td,.dr-table tbody tr:hover .dr-nom{background:#f6f8ff}
+.dr-g th{position:static!important;background:#e8e5f6!important;color:#2a2670;text-align:left;padding:7px 12px;font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+.dr-c{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;font-style:normal;font-weight:700;font-size:14px}
+.dr-c.dr-oui{background:#dcf5e3;color:#1a7f37}.dr-c.dr-selon{background:#fff1cc;color:#8a5a00}.dr-c.dr-non{background:transparent;color:#b9bccb}
+@media(max-width:820px){.dr-table .dr-nom{min-width:150px;max-width:170px}.dr-table{min-width:640px}}

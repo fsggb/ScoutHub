@@ -351,7 +351,7 @@ export async function authRoute(req, env, url, json, erreur) {
     if (url.pathname === "/auth/code/demander") {
       const r = await req.json().catch(() => ({}));
       const email = cleanEmail(r.email);
-      if (!estFsggb(env, email)) throw new Erreur("La connexion est réservée aux adresses @" + (env.GOOGLE_DOMAINE || "fsggb.fr") + ".");
+      if (!email) throw new Erreur("Adresse e-mail invalide.");   // n'importe quelle adresse : le code prouve qu'elle appartient à la personne (accès membre ; les droits de chef viennent de la feuille)
       if (await adminGoogleSeul(env, email)) throw new Erreur("Les comptes administrateur se connectent uniquement avec Google.");
       await purgerCodesExpires(env);
       const existant = await env.DB.prepare("SELECT * FROM login_codes WHERE email = ?1").bind(email).first();
@@ -374,7 +374,7 @@ export async function authRoute(req, env, url, json, erreur) {
     if (url.pathname === "/auth/code/verifier") {
       const r = await req.json().catch(() => ({}));
       const email = cleanEmail(r.email);
-      if (!estFsggb(env, email) || await adminGoogleSeul(env, email)) throw new Erreur("La connexion est réservée aux adresses @" + (env.GOOGLE_DOMAINE || "fsggb.fr") + ".");
+      if (!email || await adminGoogleSeul(env, email)) throw new Erreur("Adresse non autorisée pour cette connexion.");
       const c = await env.DB.prepare("SELECT * FROM login_codes WHERE email = ?1 AND exp > ?2").bind(email, Date.now()).first();
       if (!c) throw new Erreur("Code expiré ou inconnu : demandez-en un nouveau.");
       const code = String(r.code || "").replace(/\D/g, "");
@@ -382,13 +382,13 @@ export async function authRoute(req, env, url, json, erreur) {
       if (c.essais >= 5) { await env.DB.prepare("DELETE FROM login_codes WHERE email = ?1").bind(email).run(); throw new Erreur("Trop d'essais : demandez un nouveau code."); }
       if (!egal(await sha256(c.sel + ":" + email + ":" + code), c.hash)) { await env.DB.prepare("UPDATE login_codes SET essais = essais + 1 WHERE email = ?1").bind(email).run(); throw new Erreur("Code incorrect."); }
       await env.DB.prepare("DELETE FROM login_codes WHERE email = ?1").bind(email).run();
-      const token = await provisionner(env, email, "", false);
+      const token = await provisionner(env, email, "", false, "", estFsggb(env, email));
       return json(200, { ok: true, token, user: publicUser(await effectif(env, email)) });
     }
     if (url.pathname === "/auth/magic/demander") {
       const r = await req.json().catch(() => ({}));
       const email = cleanEmail(r.email);
-      if (!estFsggb(env, email)) throw new Erreur("La connexion est réservée aux adresses @" + (env.GOOGLE_DOMAINE || "fsggb.fr") + ".");
+      if (!email) throw new Erreur("Adresse e-mail invalide.");   // n'importe quelle adresse : le code prouve qu'elle appartient à la personne (accès membre ; les droits de chef viennent de la feuille)
       if (await adminGoogleSeul(env, email)) throw new Erreur("Les comptes administrateur se connectent uniquement avec Google.");
       await env.DB.prepare("DELETE FROM magic_links WHERE exp < ?1").bind(Date.now()).run();
       const existant = await env.DB.prepare("SELECT * FROM magic_links WHERE email = ?1 ORDER BY envoye DESC LIMIT 1").bind(email).first();
@@ -414,7 +414,7 @@ export async function authRoute(req, env, url, json, erreur) {
       const l = await env.DB.prepare("SELECT * FROM magic_links WHERE hash = ?1 AND exp > ?2").bind(h, Date.now()).first();
       if (!l) throw new Erreur("Ce lien a expiré ou a déjà servi : redemandez-en un.");
       await env.DB.prepare("DELETE FROM magic_links WHERE hash = ?1").bind(h).run();
-      const token2 = await provisionner(env, l.email, "", false);
+      const token2 = await provisionner(env, l.email, "", false, "", estFsggb(env, l.email));
       return json(200, { ok: true, token: token2, user: publicUser(await effectif(env, l.email)) });
     }
     if (url.pathname === "/auth/me") {
@@ -729,6 +729,66 @@ export async function authRoute(req, env, url, json, erreur) {
     // Administration : tous les comptes de la fédération (feuille + comptes ouverts) et, pour chacun, ce à quoi il a droit.
     // Vue « Accès de la fédération » : exactement la feuille « Groupes et unités » (une ligne = une personne, avec ses adresses officielle et personnelle),
     // rangée par groupe puis unité ; les accès partagés apparaissent sous la personne qui les a donnés ; les comptes hors feuille (administrateurs…) à part.
+    // Synthèse des droits pour l'administrateur : pour chaque profil (visiteur, membre, chef d'unité…), ce qu'il voit — pages, rubriques de
+    // documentation, outils, données d'inscription. Calculée à partir des mêmes règles que le reste du site (feuille Outils, feuille Menu, rubriques).
+    if (url.pathname === "/auth/admin/droits") {
+      await requireAdmin(env, (await req.json().catch(() => ({}))).token);
+      // Profils : visiteur (sans compte), externe (compte non @fsggb.fr), puis les rôles de la fédération.
+      const PROFILS = [
+        { id: "visiteur", nom: "Visiteur", note: "sans compte" }, { id: "externe", nom: "Compte externe", note: "adresse hors fédération" },
+        { id: "adherent", nom: "Adhérent", note: "adresse @fsggb.fr" }, { id: "chef_unite", nom: "Chef d’unité" }, { id: "chef_groupe", nom: "Chef de groupe" },
+        { id: "equipe_nationale", nom: "Équipe nationale" }, { id: "admin", nom: "Administrateur" }
+      ];
+      const rang = id => id === "visiteur" || id === "externe" ? -1 : ROLES.indexOf(id);   // rang dans ROLES ; -1 : pas membre de la fédération
+      const membre = id => id !== "visiteur" && id !== "externe";
+      const atLeast = (id, r) => membre(id) && rang(id) >= ROLES.indexOf(r);
+      // Valeur de cellule : "oui" | "non" | "selon" (selon le groupe ou l'unité de la personne)
+      const ligne = (groupe, nom, detail, f) => ({ groupe, nom, detail: detail || "", acces: PROFILS.map(pr => f(pr.id)) });
+      const lignes = [];
+      // Pages
+      lignes.push(ligne("Pages", "Accueil", "", () => "oui"), ligne("Pages", "Outils", "Selon la visibilité de chaque outil (ci-dessous)", () => "oui"),
+        ligne("Pages", "Documentation", "Rubriques selon le profil (ci-dessous)", id => membre(id) ? "oui" : "non"),
+        ligne("Pages", "Inscriptions", "Fiches des jeunes : dans la limite du groupe ou de l’unité", id => atLeast(id, "chef_unite") ? (id === "admin" || id === "equipe_nationale" ? "oui" : "selon") : "non"),
+        ligne("Pages", "Partage aux assistants", "Donner un accès limité dans le temps", id => atLeast(id, "chef_unite") ? "oui" : "non"),
+        ligne("Pages", "ChatGDB (assistant IA)", "", id => atLeast(id, "chef_unite") ? "oui" : "non"),
+        ligne("Pages", "Administration", "Accès, données, simulation, historique", id => id === "admin" ? "oui" : "non"),
+        ligne("Pages", "Modifier l’interface (mode édition)", "Ordinateur seulement", id => id === "admin" ? "oui" : "non"));
+      // Données d'inscription (ce que voit chacun)
+      lignes.push(ligne("Données d’inscription", "Mineurs, majeurs, camps, cotisations", "Chef d’unité : son unité · chef de groupe : son groupe · équipe nationale et administrateur : tout", id => id === "admin" || id === "equipe_nationale" ? "oui" : atLeast(id, "chef_unite") ? "selon" : "non"));
+      // Rubriques de documentation (feuille Menu + règles de chaque rubrique)
+      const menu = await lireFeuille(env, "", "Menu!A2:E100").catch(() => []);
+      const audience = v => { const k = slug(v || "all") || "all"; return k === "all" ? "adherent" : k === "equipe-nationale" ? "equipe_nationale" : "admin"; };
+      const vus = new Set();
+      menu.filter(l => l[0] === "Documentation" && l[1]).forEach(l => {
+        const nom = String(l[1]).trim(); if (vus.has(nom)) return; vus.add(nom);
+        const def = RUBRIQUES[nom], min1 = audience(l[4]), min2 = def ? def.min : "adherent";
+        const min = ROLES.indexOf(min1) > ROLES.indexOf(min2) ? min1 : min2;
+        lignes.push(ligne("Documentation", nom, min === "adherent" ? "Tous les membres" : "À partir de : " + min.replace("_", " "), id => atLeast(id, min) ? "oui" : "non"));
+      });
+      // Outils (feuille Outils) : visibilité « Public », « All », « Equipe nationale », « Chefs », ou noms de groupes/unités
+      const outils = await lireFeuille(env, "", PLAGE_OUTILS).catch(() => []);
+      outils.filter(l => String(l[0] || "").trim() && String(l[7] || "").trim() === "").forEach(l => {
+        const vals = String(l[4] || "").split(/[,;]/).map(x => slug(x.trim())).filter(Boolean);
+        const f = id => {
+          if (id === "admin") return "oui";
+          let r = "non";
+          for (const k of vals) {
+            if (k === "public") return "oui";
+            if (k === "all" && membre(id)) return "oui";
+            if (k === "equipe-nationale" && atLeast(id, "equipe_nationale")) return "oui";
+            if (k === "chefs" && atLeast(id, "chef_unite")) return "oui";
+            if (k === "chefs-de-groupe" && atLeast(id, "chef_groupe")) return "oui";
+            if (!["public", "all", "equipe-nationale", "chefs", "chefs-de-groupe", "admin"].includes(k) && membre(id)) r = "selon";   // un groupe ou une unité précise
+          }
+          return r;
+        };
+        lignes.push(ligne("Outils", String(l[0]).trim(), "Visibilité dans la feuille : " + (String(l[4] || "").trim() || "(vide : personne)"), f));
+      });
+      // Effectifs par profil (comptes ouverts)
+      const { results } = await env.DB.prepare("SELECT role, fsggb, COUNT(*) AS n FROM users GROUP BY role, fsggb").all();
+      const eff = {}; for (const r of results) { const id = r.fsggb ? normRole(r.role) : "externe"; eff[id] = (eff[id] || 0) + r.n; }
+      return json(200, { ok: true, profils: PROFILS.map(pr => ({ ...pr, comptes: eff[pr.id] || 0 })), lignes });
+    }
     if (url.pathname === "/auth/admin/arbre") {
       const r = await req.json().catch(() => ({})); await requireAdmin(env, r.token);
       const brut = await lireFeuilleBrut(env, "", "'Groupes et unités'!A1:L3000"), ent = (brut[0] || []).map(x => String(x || "").trim());

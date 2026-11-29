@@ -16,7 +16,7 @@
   }
   async function askCode() {
     const email = $("email").value.trim().toLowerCase();
-    if (!DOMAINE.test(email)) return say($("auth-status"), "Saisissez votre adresse @fsggb.fr. Sans adresse de la fédération, pas besoin de compte : les applications publiques sont déjà accessibles.", true);
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return say($("auth-status"), "Saisissez une adresse e-mail valide.", true);
     $("auth-submit").disabled = true; say($("auth-status"), "Envoi du code…");
     try { await Hub.call("codeDemander", { email }); sentTo = email; $("sent-to").textContent = email; $("code").value = ""; step(2); cooldown(45); }
     catch (e) { say($("auth-status"), e.message, true); }
@@ -97,6 +97,9 @@
     Hub.renderBar(Hub.user, "Accueil"); Hub.renderTabs("accueil", Hub.user);
     // showHome() n'est appelée qu'une fois connecté (showAuth() sinon) : Hub.user existe toujours ici.
     $("hello").textContent = "Bonjour, " + Hub.prenom(Hub.user);
+    // Les boutons de l'accueil suivent la barre d'onglets : on n'affiche que ce qui concerne la personne.
+    const permis = new Set(Hub.tabs(Hub.user).map(t => t[2]));
+    document.querySelectorAll("#home a.dash-card").forEach(a => { if (!permis.has(a.getAttribute("href"))) a.remove(); });
     // Images des boutons (feuille « Accueil » du classeur ; Outils n'y figure pas : image du menu des outils).
     const IMG = { "outils.html": "Images/Menu_images/Gestion_unite" };
     Hub.call("menu", { menu: "Accueil" }).then(o => { o.rubriques.forEach(r => { const n = r.nom.toLowerCase(); if (n === "documentation") IMG["documentation.html"] = r.image; if (n === "inscriptions") IMG["inscriptions.html"] = r.image; }); }).catch(() => {}).finally(() => document.querySelectorAll("#home a.dash-card").forEach(c => Hub.fondCarte(c, IMG[c.getAttribute("href")])));
