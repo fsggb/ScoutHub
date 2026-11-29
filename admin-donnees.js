@@ -88,7 +88,7 @@
   async function droits() {
     const t = $("dr-table"), F = $("dr-filtre");
     if (!matrice) { say($("dr-etat"), "Chargement…"); try { matrice = await Hub.call("adminDroits"); } catch (e) { say($("dr-etat"), e.message, true); return; } say($("dr-etat"), ""); F.oninput = droits; }
-    const q = F.value.trim().toLowerCase(), SYM = { oui: ["✓", "accès"], selon: ["◐", "selon le groupe ou l’unité"], non: ["–", "pas d’accès"] };
+    const q = F.value.trim().toLowerCase(), SYM = { oui: ["✓", "accès"], selon: ["≈", "selon le groupe ou l’unité"], non: ["–", "pas d’accès"] };
     t.textContent = "";
     const tete = el("tr", {}, el("th", { className: "dr-nom", textContent: "" }));
     matrice.profils.forEach(p => tete.append(el("th", { className: "dr-p" }, el("b", { textContent: p.nom }), el("small", { textContent: (p.comptes ? p.comptes + " compte" + (p.comptes > 1 ? "s" : "") : p.note || "") }))));

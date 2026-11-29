@@ -765,6 +765,9 @@ export async function authRoute(req, env, url, json, erreur) {
         const min = ROLES.indexOf(min1) > ROLES.indexOf(min2) ? min1 : min2;
         lignes.push(ligne("Documentation", nom, min === "adherent" ? "Tous les membres" : "À partir de : " + min.replace("_", " "), id => atLeast(id, min) ? "oui" : "non"));
       });
+      // La page Documentation n'est « oui » que si au moins une rubrique est ouverte au profil ; sinon « selon » (documents partagés individuellement).
+      const doc = lignes.find(l => l.groupe === "Pages" && l.nom === "Documentation");
+      if (doc) doc.acces = doc.acces.map((a, i) => a === "oui" && !lignes.some(l => l.groupe === "Documentation" && l.acces[i] === "oui") ? "selon" : a);
       // Outils (feuille Outils) : visibilité « Public », « All », « Equipe nationale », « Chefs », ou noms de groupes/unités
       const outils = await lireFeuille(env, "", PLAGE_OUTILS).catch(() => []);
       outils.filter(l => String(l[0] || "").trim() && String(l[7] || "").trim() === "").forEach(l => {
