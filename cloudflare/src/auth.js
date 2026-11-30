@@ -306,7 +306,7 @@ async function tablesApp(env) {
 // Origine acceptée comme adresse de retour : https partout ; http seulement sur la machine ou le réseau local (essais) ; « null » = page ouverte depuis un fichier.
 function origineApp(o) {
   o = String(o || "");
-  if (o === "null") return "null";
+  if (o === "null" || o === "file://") return "null";
   try {
     const u = new URL(o);
     if (u.protocol === "https:") return u.origin;
