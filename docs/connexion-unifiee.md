@@ -12,62 +12,62 @@ Une personne se connecte **une fois** (Google ou code e-mail) ; l'intranet et le
 
 ## En bref
 
-Une personne se connecte **une fois**, sur l'intranet. Tout outil de la fédération qui contient **une ligne** (`sso.js`) la reconnaît ensuite sans rien lui demander :
-
-```
-Outil  ──(pas de session)──►  intranet /sortie/<outil>?vers=<page de l'outil>
-                                  │  connectée ? oui → code à usage unique (60 s, lié à l'outil)
-                                  │               non → écran de connexion (Google ou e-mail), puis retour ici
-Outil  ◄──── page?code=…&aud=<outil> ────┘
-Outil  ──(code)──►  auth /auth/echange/valider ──►  identité + session propre à l'outil
-```
-
-C'est le principe d'OAuth, en plus simple : aucun mot de passe ni secret dans l'outil, et la session de l'intranet (cookie `HttpOnly`) n'est jamais transmise.
-
-## Brancher un outil web (site statique : GitHub Pages ou autre) — 3 étapes
-
-**1. Dans l'outil** (une balise, avant le reste du code) :
+Une personne se connecte **une fois**, sur l'intranet. Toute page qui contient **une balise** (`sso.js`) la reconnaît ensuite, **sans rien à déclarer côté fédération** : la page fournit elle-même son adresse de retour et les droits dont elle a besoin. Ça marche depuis n'importe quel site (GitHub Pages, Netlify…), depuis `http://localhost`, et même depuis un **fichier HTML ouvert sur un ordinateur ou un téléphone**.
 
 ```html
-<script src="https://intranet.fsggb.workers.dev/sso.js" data-app="mon-outil"></script>
+<script src="https://intranet.fsggb.workers.dev/sso.js" data-scopes="profil"></script>
 <script>
-  ScoutHubSSO.ready.then(user => {      // user = { email, role, name, fsggb, … } ou null
-    /* afficher l'outil ; user.fsggb === false : compte hors fédération */
+  ScoutHubSSO.ready.then(user => {      // { email, name, picture, role, fsggb, groupe_id, unite_id } ou null
+    if (!user) bouton.onclick = () => ScoutHubSSO.login();   // seulement si data-auto="non" ou fichier local
   });
 </script>
 ```
 
-Un exemple complet et minimal tourne ici : `exemple-sso.html` (identifiant `exemple`). `ScoutHubSSO` offre aussi `user`, `token`, `login()` (bouton « Se connecter » avec `data-auto="non"`) et `logout()`.
+Un fichier d'essai complet est fourni : `docs/exemple-connexion-locale.html` (à enregistrer et ouvrir tel quel).
 
-**2. Chez la fédération** (une personne ayant accès au dépôt ScoutHub, 3 valeurs, puis fusion sur `main` : le déploiement est automatique) :
+## Comment ça marche (OAuth + PKCE)
 
-| Où | Quoi |
+```
+Page ──► génère un secret (verifier) et son empreinte (challenge)
+Page ──► intranet /autoriser.html?retour=…&challenge=…&scopes=…           (ou une fenêtre : mode « popup »)
+            personne connectée à l'intranet ? sinon écran de connexion (Google ou code e-mail)
+            première fois sur ce site ? écran « ce site demande à vous identifier — Autoriser / Refuser »
+Page ◄── retour avec un code à usage unique (2 minutes)    (ou postMessage en mode fenêtre)
+Page ──► auth /auth/app/echanger { code, verifier }  ──► identité + jeton d'application (30 jours)
+```
+
+- **Aucune inscription préalable** : l'origine du site est déduite de l'adresse de retour (ou de la fenêtre) et l'autorisation de la personne est mémorisée **par site**. Elle se retire à tout moment dans *Mon compte › Sites connectés*.
+- **Deux modes, choisis automatiquement** : *redirection* sur un site `http(s)` (la page part vers l'intranet et revient) ; *fenêtre* pour une page ouverte depuis un fichier (une petite fenêtre répond à la page avec `postMessage`). Forcer avec `data-mode="redirect"` ou `"popup"`.
+- **Sites de la fédération** (`fsggb.github.io`, `intranet…`, `*.fsggb.fr`) qui ne demandent que l'identité : autorisés d'office, rien à afficher.
+- `http://` n'est accepté que pour `localhost`, `127.0.0.1` et le réseau local (essais) ; partout ailleurs `https://` est obligatoire.
+
+## Ce que reçoit l'application
+
+| Besoin | Code |
 |---|---|
-| `cloudflare/auth/wrangler.jsonc` → `APPS_AUTORISEES` | ajouter l'identifiant : `…,mon-outil` |
-| `cloudflare/auth/wrangler.jsonc` → `APPS_ORIGINES` | ajouter l'origine du site de l'outil, ex. `https://monsite.github.io` (inutile pour `fsggb.github.io` et l'intranet) |
-| `cloudflare/intranet/wrangler.jsonc` → `APPS_EXTERNES` | ajouter `"mon-outil":"https://monsite.github.io/mon-outil/"` (l'adresse de départ de l'outil : le retour n'est accepté que vers cette adresse) |
+| Savoir qui est là | `const user = await ScoutHubSSO.ready` : `email`, `name`, `picture`, `role` (`adherent`, `parent`, `chef_unite`, `chef_groupe`, `equipe_nationale`, `admin`), `fsggb` (`false` = compte hors fédération), `groupe_id`, `unite_id` |
+| Tester un niveau | `ScoutHubSSO.aRole("chef_unite")` |
+| Fermer la session | `await ScoutHubSSO.logout()` |
+| Accéder au Drive, à Sheets, Agenda, Gmail… | `const jeton = await ScoutHubSSO.google(["drive.file", "calendar"])` ou `ScoutHubSSO.fetchGoogle(url, { scopes: ["sheets"] })` |
+| Vérifier côté serveur | `POST https://auth.fsggb.workers.dev/auth/app/moi` avec `{"jeton": "<jeton envoyé par la page>"}` → `{ok, user, scopes, origine}` |
 
-**3. Pour la liste des outils** : ajouter la ligne de l'outil dans la feuille Outils du classeur (rien d'autre).
+Le **jeton d'application** est limité à l'identité : il ne donne **aucun accès** aux données du portail ni aux autres applications.
 
-Les outils publiés sur `fsggb.github.io` partagent en plus le même stockage local que ScoutHub : si la personne est déjà connectée au portail, `sso.js` la reconnaît sans même passer par l'intranet.
+### Droits Google (Drive, Agenda, Sheets, Gmail…)
+`data-scopes` (ou l'argument de `google()`) accepte les noms courts de `ScoutHubSSO.SCOPES` : `profil`, `drive`, `drive.file`, `drive.readonly`, `drive.appdata`, `sheets`, `sheets.readonly`, `docs`, `docs.readonly`, `slides`, `calendar`, `calendar.readonly`, `calendar.events`, `gmail.readonly`, `gmail.send`, `gmail.compose`, `gmail`, `contacts`, `contacts.readonly`, `tasks`, `forms`, `forms.reponses`, `youtube`, `photos`, `meet`, `chat`, ou n'importe quelle adresse complète `https://www.googleapis.com/auth/…`.
 
-## Selon l'outil : juste l'identité, ou aussi les services Google
+- Les droits annoncés s'affichent sur l'écran d'autorisation ; **Google demande ensuite lui-même son accord**, au moment où la page appelle `google()`. Une page qui n'appelle jamais `google()` n'obtient jamais d'accès au Drive.
+- Prendre le droit **le plus étroit** (`drive.file` plutôt que `drive`). Le jeton Google dure 1 heure et reste en mémoire dans la page.
+- **Limite imposée par Google** (pas par la fédération) : Google n'accepte les droits Drive/Sheets/Agenda que depuis une origine déclarée dans la console Google Cloud (client « Intranet general - Web » › *Origines JavaScript autorisées*). L'identité, elle, n'a pas cette contrainte. Un site de test sur `http://localhost:PORT` doit être ajouté avec son port. Avec le type d'application « Interne » (Workspace de la fédération), aucune vérification Google n'est nécessaire, mais seules les adresses `@fsggb.fr` peuvent autoriser ces droits.
+- *Évolution possible* : un « courtier » côté serveur (le serveur obtiendrait les jetons Google au nom de la personne, sans déclaration d'origine) nécessiterait d'ajouter le **secret du client OAuth Google** dans le Secrets Store Cloudflare ; il n'est pas en place.
 
-Un outil choisit **au moment de l'appel** ce dont il a besoin ; l'autorisation n'est demandée à la personne que dans ce cas.
+## Sécurité
 
-| Besoin | Code | Ce que la personne voit |
-|---|---|---|
-| Savoir qui est là (nom, adresse, rôle fédéral, photo, compte hors fédération ?) | `const user = await ScoutHubSSO.ready;` | rien (connexion déjà faite) |
-| Accéder à son Drive, Agenda, Sheets, Gmail… | `const jeton = await ScoutHubSSO.google(["drive.file", "calendar"]);` | une fenêtre Google « autoriser l'accès », une fois par droit |
-| Appeler directement l'API Google | `await ScoutHubSSO.fetchGoogle(url, { scopes: ["sheets"], method, body })` | idem |
-
-`user` contient : `email`, `name`, `picture`, `role` (`adherent`, `parent`, `chef_unite`, `chef_groupe`, `equipe_nationale`, `admin`), `fsggb` (`false` = compte hors fédération), `groupe_id`, `unite_id`.
-
-Noms courts reconnus par `google()` (`ScoutHubSSO.SCOPES` donne la liste) : `profil`, `drive`, `drive.file`, `drive.readonly`, `drive.appdata`, `sheets`, `sheets.readonly`, `docs`, `docs.readonly`, `slides`, `calendar`, `calendar.readonly`, `calendar.events`, `gmail.readonly`, `gmail.send`, `gmail.compose`, `gmail`, `contacts`, `contacts.readonly`, `tasks`, `forms`, `forms.reponses`, `youtube`, `photos`, `meet`, `chat` ; toute adresse complète `https://www.googleapis.com/auth/…` est aussi acceptée, ce qui couvre tous les services Google.
-
-**Règle de prudence** : demander le droit le plus étroit (`drive.file` = seulement les fichiers créés ou ouverts par l'outil, plutôt que `drive` = tout le Drive). Le jeton Google dure une heure, reste en mémoire dans la page et n'est jamais envoyé aux serveurs de la fédération.
-
-**Une seule fois, côté Google (administrateur)** : dans la console Google Cloud, projet « intranet-general », client OAuth « Intranet general - Web » : (1) ajouter l'origine du site de l'outil dans « Origines JavaScript autorisées » ; (2) dans « Écran de consentement », déclarer les droits utilisés. Type d'application **« Interne »** (Google Workspace de la fédération) : aucune vérification Google n'est nécessaire, mais seules les adresses `@fsggb.fr` peuvent autoriser ces droits ; un compte hors fédération ne peut pas utiliser les services Google d'un outil.
+- Le **code** est à usage unique (2 minutes) et lié à l'origine du site ; il ne s'échange qu'avec le **verifier** (secret gardé par la page, jamais envoyé avant l'échange) : intercepter le code ne sert à rien. Testé : mauvais verifier, autre origine, rejeu → refusés.
+- Le **jeton d'application** est tiré au hasard (≈ 200 bits), stocké sous forme d'empreinte, valable 30 jours, révocable (*Mon compte › Sites connectés*) et limité à l'identité.
+- L'écran d'autorisation indique l'origine du site et avertit pour tout site extérieur à la fédération ou local. **Le risque résiduel est celui de tout « Se connecter avec… »** : un site malveillant autorisé par la personne connaît son identité (nom, adresse, profil fédéral, groupe, unité) ; ne jamais autoriser un site inconnu.
+- Les routes appelables de partout (`/auth/app/echanger`, `/auth/app/moi`, `/auth/app/deconnecter`) n'utilisent aucun cookie : tout est dans le corps de la requête.
+- Les applications **côté serveur** (Apps Script…) peuvent aussi utiliser l'ancien échange de code (`/sortie/<outil>` + `backend/SSO.gs`) ou, mieux, vérifier le jeton envoyé par leur page avec `/auth/app/moi`.
 
 ## Brancher un outil Google Apps Script
 
