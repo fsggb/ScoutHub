@@ -9,17 +9,15 @@
 <body>
 <h1>Exemple d’outil</h1>
 <p id="etat">Connexion en cours…</p>
-<p><button id="sortir" hidden>Se déconnecter</button></p>
-<p><small>Cette page est le modèle minimal d’un outil de la fédération : elle contient une seule balise <code>script</code> et trois lignes de code. Voir <code>docs/connexion-unifiee.md</code>.</small></p>
-
-<!-- 1. La connexion unifiée : une ligne. data-app = l'identifiant enregistré par la fédération. -->
-<script src="sso.js" data-app="exemple"></script>
+<p><button id="entrer" hidden>Se connecter</button> <button id="sortir" hidden>Se déconnecter</button></p>
+<p><small>Modèle minimal d’un outil de la fédération : une balise <code>script</code>, quelques lignes. Voir <code>docs/connexion-unifiee.md</code>.</small></p>
+<script src="sso.js" data-scopes="profil" data-app="Exemple"></script>
 <script>
-  // 2. L'identité de la personne (ou null). À utiliser côté interface seulement : un serveur ne doit jamais se fier à ceci.
   ScoutHubSSO.ready.then(user => {
     document.getElementById("etat").textContent = user ? "Bonjour " + (user.name || user.email) + " (" + user.role + (user.fsggb ? "" : ", hors fédération") + ")" : "Vous n’êtes pas connecté.";
-    document.getElementById("sortir").hidden = !user;
+    document.getElementById("sortir").hidden = !user; document.getElementById("entrer").hidden = !!user;
   });
+  document.getElementById("entrer").onclick = () => ScoutHubSSO.login().then(() => location.reload()).catch(e => alert(e.message));
   document.getElementById("sortir").onclick = () => ScoutHubSSO.logout().then(() => location.reload());
 </script>
 </body>

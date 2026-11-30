@@ -288,6 +288,34 @@ async function appelSheets(env, chemin, corps, methode = "POST") {
   return j;
 }
 // data : [{ range: "Outils!A5:B5", values: [[...]] }]
+
+// ---------- Connexion unifiée « libre » : une application se branche sans inscription préalable ----------
+// Principe (OAuth + PKCE) : l'application fournit elle-même son adresse de retour (ou ouvre une fenêtre), une preuve (challenge)
+// et les droits qu'elle demande ; la personne, connectée à l'intranet, l'autorise une fois ; l'application reçoit un code à usage
+// unique qu'elle ne peut échanger qu'avec sa preuve (verifier). Elle obtient alors l'identité et un jeton LIMITÉ à l'identité
+// (jamais une session du portail). L'autorisation est mémorisée par origine et révocable depuis « Mon compte ».
+const OCTETS_B64 = new TextEncoder();
+async function sha256b64url(t) { const h = new Uint8Array(await crypto.subtle.digest("SHA-256", OCTETS_B64.encode(t))); let b = ""; h.forEach(c => { b += String.fromCharCode(c); }); return btoa(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+async function tablesApp(env) {
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS app_autorisations (email TEXT NOT NULL, origine TEXT NOT NULL, scopes TEXT NOT NULL DEFAULT '', nom TEXT NOT NULL DEFAULT '', cree INTEGER NOT NULL, maj INTEGER NOT NULL, PRIMARY KEY (email, origine))"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS app_codes (hash TEXT PRIMARY KEY, email TEXT NOT NULL, origine TEXT NOT NULL, challenge TEXT NOT NULL, scopes TEXT NOT NULL, exp INTEGER NOT NULL)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS app_jetons (hash TEXT PRIMARY KEY, email TEXT NOT NULL, origine TEXT NOT NULL, scopes TEXT NOT NULL, cree INTEGER NOT NULL, exp INTEGER NOT NULL)")
+  ]);
+}
+// Origine acceptée comme adresse de retour : https partout ; http seulement sur la machine ou le réseau local (essais) ; « null » = page ouverte depuis un fichier.
+function origineApp(o) {
+  o = String(o || "");
+  if (o === "null") return "null";
+  try {
+    const u = new URL(o);
+    if (u.protocol === "https:") return u.origin;
+    if (u.protocol === "http:" && (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname) || /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(u.hostname))) return u.origin;
+  } catch { /* invalide */ }
+  return "";
+}
+function scopesApp(v) { return [...new Set(String(v || "profil").split(/[\s,]+/).filter(x => /^[a-z0-9._:\/-]{1,80}$/i.test(x)))].slice(0, 20).sort(); }
+
 // Garde-fou : le serveur ne peut écrire QUE dans ces onglets (jamais « Administrateur », « Equipe nationale », « Groupes et unités » ni les
 // onglets de données des jeunes), quoi que demande le code appelant. Limite les dégâts si une route était un jour mal protégée.
 const ONGLETS_ECRITURE = new Set(["Outils", "Sections", "Textes", "Accueil", "Menu", "Documentation", "Bibliographie", "Revues", "Tutos", "Agenda Fédé", "Lieux de camp", "Partage aux assistants", "Formulaires"]);
@@ -432,6 +460,65 @@ export async function authRoute(req, env, url, json, erreur) {
       const r = await req.json().catch(() => ({}));
       const email = await sessionEmail(env, r.token);
       return json(200, { ok: true, user: publicUser(await effectif(env, email)) });
+    }
+    // ---- Connexion unifiée « libre » (voir docs/connexion-unifiee.md) ----
+    if (url.pathname === "/auth/app/code") {   // appelée par la page d'autorisation du portail (personne connectée)
+      const r = await req.json().catch(() => ({}));
+      const email = await sessionEmail(env, r.token), origine = origineApp(r.origine), scopes = scopesApp(r.scopes);
+      if (!origine) throw new Erreur("Adresse de retour non acceptée (https obligatoire, http seulement en local).", 400);
+      if (!/^[A-Za-z0-9_-]{43}$/.test(String(r.challenge || ""))) throw new Erreur("Preuve (challenge) invalide.", 400);
+      await tablesApp(env);
+      const dej = await env.DB.prepare("SELECT scopes FROM app_autorisations WHERE email = ?1 AND origine = ?2").bind(email, origine).first();
+      const accorde = new Set(dej ? String(dej.scopes).split(" ") : []);
+      if (!r.consentir && !scopes.every(x => accorde.has(x))) return json(200, { ok: true, consentement: true, origine, scopes, nouveaux: scopes.filter(x => !accorde.has(x)) });
+      if (r.consentir) {
+        const tous = [...new Set([...accorde, ...scopes])].filter(Boolean).sort().join(" "), nom = String(r.nom || "").slice(0, 60), maintenant = Date.now();
+        await env.DB.prepare("INSERT INTO app_autorisations (email, origine, scopes, nom, cree, maj) VALUES (?1, ?2, ?3, ?4, ?5, ?5) ON CONFLICT(email, origine) DO UPDATE SET scopes = ?3, nom = CASE WHEN ?4 <> '' THEN ?4 ELSE nom END, maj = ?5").bind(email, origine, tous, nom, maintenant).run();
+      }
+      const code = (await sha256(crypto.randomUUID() + crypto.randomUUID())) + (await sha256(crypto.randomUUID()));
+      await env.DB.prepare("DELETE FROM app_codes WHERE exp < ?1").bind(Date.now()).run();
+      await env.DB.prepare("INSERT INTO app_codes (hash, email, origine, challenge, scopes, exp) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").bind(await sha256(code), email, origine, String(r.challenge), scopes.join(" "), Date.now() + 120000).run();
+      return json(200, { ok: true, code });
+    }
+    if (url.pathname === "/auth/app/echanger") {   // appelée par l'application elle-même (de n'importe quelle origine) : code + verifier
+      const r = await req.json().catch(() => ({}));
+      await tablesApp(env);
+      const e = await env.DB.prepare("DELETE FROM app_codes WHERE hash = ?1 RETURNING email, origine, challenge, scopes, exp").bind(await sha256(String(r.code || ""))).first();   // usage unique, même en cas d'erreur ensuite
+      if (!e || e.exp < Date.now()) throw new Erreur("Ce code a expiré ou a déjà servi : recommencez la connexion.", 403);
+      if ((await sha256b64url(String(r.verifier || ""))) !== e.challenge) throw new Erreur("Preuve invalide.", 403);
+      const orig = req.headers.get("Origin") || "";
+      if (e.origine !== "null" && orig !== e.origine) throw new Erreur("Ce code n'a pas été demandé pour ce site.", 403);
+      if (e.origine === "null" && orig && orig !== "null") throw new Erreur("Ce code n'a pas été demandé pour ce site.", 403);
+      const u = await getUser(env, e.email); if (!u) throw new Erreur("Compte introuvable.", 403);
+      const jeton = (await sha256(crypto.randomUUID() + crypto.randomUUID())) + (await sha256(crypto.randomUUID())).slice(0, 16), duree = 30 * 86400000, maintenant = Date.now();
+      await env.DB.prepare("INSERT INTO app_jetons (hash, email, origine, scopes, cree, exp) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").bind(await sha256(jeton), e.email, e.origine, e.scopes, maintenant, maintenant + duree).run();
+      return json(200, { ok: true, jeton, user: publicUser(await effectif(env, e.email)), scopes: e.scopes.split(" "), origine: e.origine, expire: maintenant + duree });
+    }
+    if (url.pathname === "/auth/app/moi") {   // application (navigateur ou serveur) : « ce jeton est-il valide, et pour qui ? »
+      const r = await req.json().catch(() => ({}));
+      await tablesApp(env);
+      const j = await env.DB.prepare("SELECT email, origine, scopes, exp FROM app_jetons WHERE hash = ?1").bind(await sha256(String(r.jeton || ""))).first();
+      if (!j || j.exp < Date.now()) throw new Erreur("Session de l'application expirée : reconnectez-vous.", 401);
+      const u = await getUser(env, j.email); if (!u) throw new Erreur("Compte introuvable.", 401);
+      return json(200, { ok: true, user: publicUser(await effectif(env, j.email)), scopes: j.scopes.split(" "), origine: j.origine });
+    }
+    if (url.pathname === "/auth/app/deconnecter") {
+      const r = await req.json().catch(() => ({}));
+      await tablesApp(env);
+      if (r.jeton) await env.DB.prepare("DELETE FROM app_jetons WHERE hash = ?1").bind(await sha256(String(r.jeton))).run();
+      return json(200, { ok: true });
+    }
+    if (url.pathname === "/auth/app/liste") {   // « Mon compte » : applications autorisées par la personne
+      const r = await req.json().catch(() => ({}));
+      const email = await sessionEmail(env, r.token); await tablesApp(env);
+      const { results } = await env.DB.prepare("SELECT origine, scopes, nom, cree, maj FROM app_autorisations WHERE email = ?1 ORDER BY maj DESC").bind(email).all();
+      return json(200, { ok: true, applications: results.map(a => ({ origine: a.origine, nom: a.nom, scopes: String(a.scopes).split(" ").filter(Boolean), cree: a.cree, maj: a.maj })) });
+    }
+    if (url.pathname === "/auth/app/revoquer") {
+      const r = await req.json().catch(() => ({}));
+      const email = await sessionEmail(env, r.token); await tablesApp(env); const origine = String(r.origine || "").slice(0, 200);
+      await env.DB.batch([env.DB.prepare("DELETE FROM app_autorisations WHERE email = ?1 AND origine = ?2").bind(email, origine), env.DB.prepare("DELETE FROM app_jetons WHERE email = ?1 AND origine = ?2").bind(email, origine)]);
+      return json(200, { ok: true });
     }
     // ---- Échange de code à usage unique (SSO vers les applications hors domaine, dont Apps Script) ----
     // 1) Le portail, session ouverte, demande un code pour une application précise (« aud », à lister dans
