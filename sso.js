@@ -41,7 +41,9 @@
   const K = { jeton: "scouthub.sso.jeton", user: "scouthub.sso.user", scopes: "scouthub.sso.scopes", pkce: "scouthub.sso.pkce", essai: "scouthub.sso.essai" };
   const ls = { lire: k => { try { return localStorage.getItem(k); } catch { return null; } }, ecrire: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* stockage bloqué */ } } };
   const ss = { lire: k => { try { return sessionStorage.getItem(k); } catch { return null; } }, ecrire: (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch { /* ignoré */ } } };
-  const mem = ds.persister === "oui" ? ls : ss;
+  // Par défaut la page ne garde RIEN : à chaque ouverture elle demande au gestionnaire de connexion (l'intranet) qui est connecté maintenant, de sorte qu'un changement de compte
+  // (ou une déconnexion) y est répercuté dès l'actualisation. data-cache="onglet" garde l'identité le temps de l'onglet ; data-persister="oui" dans le stockage local du site.
+  const mem = ds.persister === "oui" ? ls : ds.cache === "onglet" ? ss : { lire: () => null, ecrire: () => {} };
   const etat = { user: null, jeton: null, scopes: [] };
   // La référence durable de la connexion est celle de l'intranet (le « gestionnaire de connexion »), pas ce site : par défaut, la page ne garde l'identité que le temps de l'onglet (sessionStorage, effacé à sa fermeture) pour ne pas refaire l'aller-retour à chaque page ; data-persister="oui" la garde dans le stockage local du site.
 
@@ -56,7 +58,7 @@
   const effectif = () => MODE === "popup" ? "popup" : MODE === "redirect" ? "redirect" : (/^https?:$/.test(location.protocol) ? "redirect" : "popup");
   const retourPropre = () => { const u = new URL(location.href); ["scouthub_code", "scouthub_state", "scouthub_erreur"].forEach(k => u.searchParams.delete(k)); u.hash = ""; return u.href; };
   const adresseAutorisation = (mode, challenge, state) => HUB + "/autoriser.html?" + new URLSearchParams({ mode, challenge, state, scopes: DROITS.join(" "), nom: NOM || document.title.slice(0, 60), ...(mode === "popup" ? { origine: /^https?:/.test(location.origin) ? location.origin : "null" } : { retour: retourPropre() }) });
-  function garder(o) { etat.user = o.user; etat.jeton = o.jeton; etat.scopes = o.scopes || []; mem.ecrire(K.jeton, o.jeton); mem.ecrire(K.user, JSON.stringify(o.user)); mem.ecrire(K.scopes, (o.scopes || []).join(" ")); try { window.dispatchEvent(new CustomEvent("scouthub-sso", { detail: o.user })); } catch { /* ignoré */ } return o.user; }
+  function garder(o) { etat.user = o.user; etat.jeton = o.jeton; etat.scopes = o.scopes || []; mem.ecrire(K.jeton, o.jeton); mem.ecrire(K.user, JSON.stringify(o.user)); mem.ecrire(K.scopes, (o.scopes || []).join(" ")); ss.ecrire(K.essai, null); try { window.dispatchEvent(new CustomEvent("scouthub-sso", { detail: o.user })); } catch { /* ignoré */ } return o.user; }
   const echanger = (code, verifier) => api("/auth/app/echanger", { code, verifier }).then(garder);
 
   // ---------- connexion ----------
