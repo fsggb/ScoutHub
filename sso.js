@@ -94,6 +94,13 @@
         mem.ecrire(K.jeton, null); mem.ecrire(K.user, null); mem.ecrire(K.scopes, null);   // expiré, fermé ou retiré dans Mon compte
       }
     }
+    // 2 bis. reconnaissance silencieuse, SANS clic ni redirection : la page interroge l'intranet avec le cookie de ce gestionnaire de connexion.
+    // Marche dans les navigateurs qui laissent les cookies de tiers (Chrome, Edge) ; Brave, Safari et Firefox les bloquent : on passe alors à l'étape suivante.
+    try {
+      const verifier = aleatoire(), challenge = await empreinte(verifier);
+      const r = await fetch(HUB + "/_app/silencieux", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ challenge, scopes: DROITS.join(" ") }) });
+      const o = await r.json(); if (o.ok && o.code) return await echanger(o.code, verifier);
+    } catch { /* bloqué ou hors connexion : étape suivante */ }
     // 3. personne : sur un site http(s), la page va demander à l'intranet (silencieux si déjà autorisée) ; une seule tentative toutes les 30 s
     if (ds.auto !== "non" && effectif() === "redirect") {
       if (Date.now() - (+ss.lire(K.essai) || 0) > 30000) { ss.ecrire(K.essai, String(Date.now())); login({ mode: "redirect" }); return new Promise(() => {}); }
