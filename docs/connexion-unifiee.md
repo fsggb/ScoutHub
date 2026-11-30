@@ -43,11 +43,9 @@ Page ──► auth /auth/app/echanger { code, verifier }  ──► identité +
 
 ## Où est gardée la connexion
 
-La référence durable de la connexion est **l'intranet** (son cookie de session) : le site qui utilise `sso.js` n'en garde rien de durable. Par défaut, la page ne retient l'identité que **le temps de l'onglet** (`sessionStorage`, effacé à la fermeture) pour éviter un aller-retour à chaque page ; à l'ouverture suivante, elle redemande à l'intranet, silencieusement. `data-persister="oui"` permet de la garder dans le stockage local du site (outil utilisable hors connexion).
+La connexion appartient à **l'intranet** (son cookie de session) : **la page n'en garde rien**. À chaque ouverture ou actualisation, elle demande au gestionnaire de connexion « qui est connecté maintenant ? » : changer de compte ou se déconnecter dans l'intranet est donc répercuté dès l'actualisation de la page. Le jeton d'application dure 24 h au plus et est révoqué quand la personne se déconnecte du portail.
 
-**Reconnaissance silencieuse (aucun clic, aucune redirection)** : à chaque ouverture, `sso.js` interroge d'abord l'intranet (`/_app/silencieux`) avec le cookie du gestionnaire de connexion (`sh_sso`, `SameSite=None`). Si la personne est connectée **et** a déjà autorisé ce site, elle reçoit son code immédiatement. Cela dépend du navigateur : Chrome et Edge laissent encore passer ces cookies « de tiers » ; Brave, Safari et Firefox les bloquent (c'est leur protection contre le pistage) : la page passe alors à la redirection invisible (site `http(s)`) ou au clic (fichier local).
-
-**Limite des navigateurs** : un site ne peut pas lire le cookie ni le stockage d'un autre site (Chrome, Safari, Firefox et Brave cloisonnent le stockage des cadres tiers). La reconnaissance « sans rien faire » passe donc par une **redirection invisible** vers l'intranet, qui n'existe que pour une page `http(s)`. Une page ouverte depuis un **fichier** (`file://`) ne peut pas recevoir de redirection : elle demande **un clic** (fenêtre), une fois par ouverture de l'onglet.
+Options (attributs de la balise) : `data-cache="onglet"` retient l'identité le temps de l'onglet (évite l'aller-retour à chaque page, au prix d'un changement de compte non vu avant la fermeture de l'onglet) ; `data-persister="oui"` la garde dans le stockage local du site (outil utilisable hors connexion ; le changement de compte n'est alors pas répercuté).
 
 ## Ce que reçoit l'application
 
@@ -72,7 +70,7 @@ Le **jeton d'application** est limité à l'identité : il ne donne **aucun acc�
 ## Sécurité
 
 - Le **code** est à usage unique (2 minutes) et lié à l'origine du site ; il ne s'échange qu'avec le **verifier** (secret gardé par la page, jamais envoyé avant l'échange) : intercepter le code ne sert à rien. Testé : mauvais verifier, autre origine, rejeu → refusés.
-- Le **jeton d'application** est tiré au hasard (≈ 200 bits), stocké sous forme d'empreinte, valable 30 jours, révocable (*Mon compte › Sites connectés*) et limité à l'identité.
+- Le **jeton d'application** est tiré au hasard (≈ 200 bits), stocké sous forme d'empreinte, valable 24 h, révoqué à la déconnexion du portail, révocable (*Mon compte › Sites connectés*) et limité à l'identité.
 - L'écran d'autorisation indique l'origine du site et avertit pour tout site extérieur à la fédération ou local. **Le risque résiduel est celui de tout « Se connecter avec… »** : un site malveillant autorisé par la personne connaît son identité (nom, adresse, profil fédéral, groupe, unité) ; ne jamais autoriser un site inconnu.
 - Les routes appelables de partout (`/auth/app/echanger`, `/auth/app/moi`, `/auth/app/deconnecter`) n'utilisent aucun cookie : tout est dans le corps de la requête.
 - Les applications **côté serveur** (Apps Script…) peuvent aussi utiliser l'ancien échange de code (`/sortie/<outil>` + `backend/SSO.gs`) ou, mieux, vérifier le jeton envoyé par leur page avec `/auth/app/moi`.

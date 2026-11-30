@@ -490,7 +490,7 @@ export async function authRoute(req, env, url, json, erreur) {
       if (e.origine !== "null" && orig !== e.origine) throw new Erreur("Ce code n'a pas été demandé pour ce site.", 403);
       if (e.origine === "null" && orig && orig !== "null") throw new Erreur("Ce code n'a pas été demandé pour ce site.", 403);
       const u = await getUser(env, e.email); if (!u) throw new Erreur("Compte introuvable.", 403);
-      const jeton = (await sha256(crypto.randomUUID() + crypto.randomUUID())) + (await sha256(crypto.randomUUID())).slice(0, 16), duree = 30 * 86400000, maintenant = Date.now();
+      const jeton = (await sha256(crypto.randomUUID() + crypto.randomUUID())) + (await sha256(crypto.randomUUID())).slice(0, 16), duree = 24 * 3600000, maintenant = Date.now();   // 24 h : la page redemande l'identité au gestionnaire à chaque ouverture
       await env.DB.prepare("INSERT INTO app_jetons (hash, email, origine, scopes, cree, exp) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").bind(await sha256(jeton), e.email, e.origine, e.scopes, maintenant, maintenant + duree).run();
       return json(200, { ok: true, jeton, user: publicUser(await effectif(env, e.email)), scopes: e.scopes.split(" "), origine: e.origine, expire: maintenant + duree });
     }
@@ -559,7 +559,11 @@ export async function authRoute(req, env, url, json, erreur) {
     }
     if (url.pathname === "/auth/logout") {
       const r = await req.json().catch(() => ({}));
-      if (r.token) await env.DB.prepare("DELETE FROM sessions WHERE hash = ?1").bind(await sha256(String(r.token))).run();
+      if (r.token) {
+        const h = await sha256(String(r.token)), s = await env.DB.prepare("SELECT email FROM sessions WHERE hash = ?1").bind(h).first();
+        await env.DB.prepare("DELETE FROM sessions WHERE hash = ?1").bind(h).run();
+        if (s) { try { await tablesApp(env); await env.DB.prepare("DELETE FROM app_jetons WHERE email = ?1").bind(s.email).run(); } catch { /* sans importance */ } }   // déconnexion du portail = déconnexion des sites branchés
+      }
       return json(200, { ok: true });
     }
     // Métadonnées des outils (nom/description/image/lien/visibilité) lues dans la feuille « base de données »
