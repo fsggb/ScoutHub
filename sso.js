@@ -21,6 +21,8 @@
  *   data-app="Nom de l'outil"                  nom montré sur l'écran d'autorisation
  *   data-mode="auto|redirect|popup"            auto : redirection sur un site http(s), fenêtre sur un fichier local
  *   data-auto="non"                            ne redirige pas tout seul : la page appelle ScoutHubSSO.login() (bouton)
+ *   data-persister="oui"                       garde la connexion dans le stockage local du site (par défaut : seulement le temps de l'onglet ;
+ *                                              la connexion durable est celle de l'intranet, jamais celle du site)
  *
  * Services Google (Drive, Agenda, Sheets, Gmail…) :
  *   const jeton = await ScoutHubSSO.google(["drive.file"]);          // jeton d'accès Google, 1 heure
@@ -37,7 +39,9 @@
   const K = { jeton: "scouthub.sso.jeton", user: "scouthub.sso.user", scopes: "scouthub.sso.scopes", pkce: "scouthub.sso.pkce", essai: "scouthub.sso.essai" };
   const ls = { lire: k => { try { return localStorage.getItem(k); } catch { return null; } }, ecrire: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* stockage bloqué */ } } };
   const ss = { lire: k => { try { return sessionStorage.getItem(k); } catch { return null; } }, ecrire: (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch { /* ignoré */ } } };
+  const mem = ds.persister === "oui" ? ls : ss;
   const etat = { user: null, jeton: null, scopes: [] };
+  // La référence durable de la connexion est celle de l'intranet (le « gestionnaire de connexion »), pas ce site : par défaut, la page ne garde l'identité que le temps de l'onglet (sessionStorage, effacé à sa fermeture) pour ne pas refaire l'aller-retour à chaque page ; data-persister="oui" la garde dans le stockage local du site.
 
   // ---------- outils ----------
   const b64url = octets => { let b = ""; new Uint8Array(octets).forEach(c => { b += String.fromCharCode(c); }); return btoa(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
@@ -50,7 +54,7 @@
   const effectif = () => MODE === "popup" ? "popup" : MODE === "redirect" ? "redirect" : (/^https?:$/.test(location.protocol) ? "redirect" : "popup");
   const retourPropre = () => { const u = new URL(location.href); ["scouthub_code", "scouthub_state", "scouthub_erreur"].forEach(k => u.searchParams.delete(k)); u.hash = ""; return u.href; };
   const adresseAutorisation = (mode, challenge, state) => HUB + "/autoriser.html?" + new URLSearchParams({ mode, challenge, state, scopes: DROITS.join(" "), nom: NOM || document.title.slice(0, 60), ...(mode === "popup" ? { origine: /^https?:/.test(location.origin) ? location.origin : "null" } : { retour: retourPropre() }) });
-  function garder(o) { etat.user = o.user; etat.jeton = o.jeton; etat.scopes = o.scopes || []; ls.ecrire(K.jeton, o.jeton); ls.ecrire(K.user, JSON.stringify(o.user)); ls.ecrire(K.scopes, (o.scopes || []).join(" ")); return o.user; }
+  function garder(o) { etat.user = o.user; etat.jeton = o.jeton; etat.scopes = o.scopes || []; mem.ecrire(K.jeton, o.jeton); mem.ecrire(K.user, JSON.stringify(o.user)); mem.ecrire(K.scopes, (o.scopes || []).join(" ")); return o.user; }
   const echanger = (code, verifier) => api("/auth/app/echanger", { code, verifier }).then(garder);
 
   // ---------- connexion ----------
@@ -82,12 +86,12 @@
       if (erreur) return null;
     }
     // 2. jeton déjà gardé par cette page : vérifié auprès du serveur
-    const jeton = ls.lire(K.jeton);
+    const jeton = mem.lire(K.jeton);
     if (jeton) {
       try { const o = await api("/auth/app/moi", { jeton }); return garder({ ...o, jeton }); }
       catch (e) {
-        if (e.reseau) { try { const u = JSON.parse(ls.lire(K.user) || "null"); if (u) { etat.user = u; etat.jeton = jeton; etat.scopes = (ls.lire(K.scopes) || "").split(" ").filter(Boolean); return u; } } catch { /* ignoré */ } return null; }   // hors connexion : dernière identité connue
-        ls.ecrire(K.jeton, null); ls.ecrire(K.user, null); ls.ecrire(K.scopes, null);   // expiré, fermé ou retiré dans Mon compte
+        if (e.reseau) { try { const u = JSON.parse(mem.lire(K.user) || "null"); if (u) { etat.user = u; etat.jeton = jeton; etat.scopes = (mem.lire(K.scopes) || "").split(" ").filter(Boolean); return u; } } catch { /* ignoré */ } return null; }   // hors connexion : dernière identité connue
+        mem.ecrire(K.jeton, null); mem.ecrire(K.user, null); mem.ecrire(K.scopes, null);   // expiré, fermé ou retiré dans Mon compte
       }
     }
     // 3. personne : sur un site http(s), la page va demander à l'intranet (silencieux si déjà autorisée) ; une seule tentative toutes les 30 s
@@ -134,7 +138,7 @@
     get user() { return etat.user; }, get jeton() { return etat.jeton; }, get scopes() { return etat.scopes; },
     login, google, fetchGoogle, SCOPES,
     aRole: minimum => !!etat.user && etat.user.fsggb !== false && roles.indexOf(etat.user.role) >= roles.indexOf(minimum),   // ex. ScoutHubSSO.aRole("chef_unite")
-    async logout() { const j = etat.jeton || ls.lire(K.jeton); ls.ecrire(K.jeton, null); ls.ecrire(K.user, null); ls.ecrire(K.scopes, null); etat.user = etat.jeton = null; etat.scopes = []; try { if (j) await api("/auth/app/deconnecter", { jeton: j }); } catch { /* déjà fermé */ } },
+    async logout() { const j = etat.jeton || mem.lire(K.jeton); mem.ecrire(K.jeton, null); mem.ecrire(K.user, null); mem.ecrire(K.scopes, null); etat.user = etat.jeton = null; etat.scopes = []; try { if (j) await api("/auth/app/deconnecter", { jeton: j }); } catch { /* déjà fermé */ } },
     // Pour un serveur (Apps Script, Node…) : POST https://auth.fsggb.workers.dev/auth/app/moi  { "jeton": "<jeton reçu de la page>" }  →  { ok, user, scopes, origine }
     verifierCoteServeur: jeton => api("/auth/app/moi", { jeton })
   };
