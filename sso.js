@@ -49,7 +49,7 @@
   }
   const effectif = () => MODE === "popup" ? "popup" : MODE === "redirect" ? "redirect" : (/^https?:$/.test(location.protocol) ? "redirect" : "popup");
   const retourPropre = () => { const u = new URL(location.href); ["scouthub_code", "scouthub_state", "scouthub_erreur"].forEach(k => u.searchParams.delete(k)); u.hash = ""; return u.href; };
-  const adresseAutorisation = (mode, challenge, state) => HUB + "/autoriser.html?" + new URLSearchParams({ mode, challenge, state, scopes: DROITS.join(" "), nom: NOM || document.title.slice(0, 60), ...(mode === "popup" ? { origine: location.origin } : { retour: retourPropre() }) });
+  const adresseAutorisation = (mode, challenge, state) => HUB + "/autoriser.html?" + new URLSearchParams({ mode, challenge, state, scopes: DROITS.join(" "), nom: NOM || document.title.slice(0, 60), ...(mode === "popup" ? { origine: /^https?:/.test(location.origin) ? location.origin : "null" } : { retour: retourPropre() }) });
   function garder(o) { etat.user = o.user; etat.jeton = o.jeton; etat.scopes = o.scopes || []; ls.ecrire(K.jeton, o.jeton); ls.ecrire(K.user, JSON.stringify(o.user)); ls.ecrire(K.scopes, (o.scopes || []).join(" ")); return o.user; }
   const echanger = (code, verifier) => api("/auth/app/echanger", { code, verifier }).then(garder);
 
