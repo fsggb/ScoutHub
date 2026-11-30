@@ -9,7 +9,19 @@
   $("logout").onclick = () => Hub.logout();
   // Onglets de la page : Profil, Mes applications, Session (les anciens liens « Réglages » ouvrent « Mes applications »)
   const panneau = p => { document.querySelectorAll("[data-panneau]").forEach(s => { s.hidden = s.dataset.panneau !== p; }); document.querySelectorAll("#c-tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.p === p))); try { history.replaceState(null, "", p === "profil" ? location.pathname : "#" + p); } catch {} };
-  const ouvrirP = p => { panneau(p); if (p === "chatgdb" && !$("c-cg").src) $("c-cg").src = "/ChatGDB/?integre=1&reglages=1"; };
+  const listerApps = async () => {
+    const ul = $("aa-liste"); try {
+      const o = await Hub.call("appListe"); ul.textContent = "";
+      if (!o.applications.length) { ul.append(Object.assign(document.createElement("li"), { className: "muted", textContent: "Aucun site autorisé pour l’instant." })); return; }
+      o.applications.forEach(a => {
+        const li = document.createElement("li"), t = document.createElement("div"), b = Object.assign(document.createElement("button"), { type: "button", className: "ghost", textContent: "Retirer l’accès" });
+        t.append(Object.assign(document.createElement("strong"), { textContent: a.nom || (a.origine === "null" ? "Page locale" : a.origine) }), Object.assign(document.createElement("small"), { className: "muted", textContent: (a.origine === "null" ? "fichier de votre appareil" : a.origine) + " · droits : " + (a.scopes.join(", ") || "identité") + " · depuis le " + new Date(a.cree).toLocaleDateString("fr-FR") }));
+        b.onclick = async () => { if (!confirm("Retirer l’accès de ce site ?")) return; try { await Hub.call("appRevoquer", { origine: a.origine }); listerApps(); } catch (e) { alert(e.message); } };
+        li.append(t, b); ul.append(li);
+      });
+    } catch (e) { ul.textContent = e.message; }
+  };
+  const ouvrirP = p => { panneau(p); if (p === "appsaut") listerApps(); if (p === "chatgdb" && !$("c-cg").src) $("c-cg").src = "/ChatGDB/?integre=1&reglages=1"; };
   document.querySelectorAll("#c-tabs button").forEach(b => { b.onclick = () => ouvrirP(b.dataset.p); });
   if (Hub.tabs(user).some(t => /chatgdb/i.test(t[2] || ""))) $("c-tab-chatgdb").hidden = false;
   ouvrirP(location.hash === "#mes-applications" || location.hash === "#applis" ? "applis" : location.hash === "#session" ? "session" : location.hash === "#chatgdb" && !$("c-tab-chatgdb").hidden ? "chatgdb" : "profil");

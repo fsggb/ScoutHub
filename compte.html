@@ -16,7 +16,12 @@
     <h1>Mon compte</h1>
     <p class="muted">Votre identité, vos applications et votre session.</p>
 
-    <div class="atabs" role="tablist" id="c-tabs"><button type="button" role="tab" data-p="profil" aria-selected="true">Profil</button><button type="button" role="tab" data-p="applis" aria-selected="false">Mes applications</button><button type="button" role="tab" data-p="chatgdb" aria-selected="false" id="c-tab-chatgdb" hidden>ChatGDB</button><button type="button" role="tab" data-p="session" aria-selected="false">Session</button></div>
+    <div class="atabs" role="tablist" id="c-tabs"><button type="button" role="tab" data-p="profil" aria-selected="true">Profil</button><button type="button" role="tab" data-p="applis" aria-selected="false">Mes applications</button><button type="button" role="tab" data-p="chatgdb" aria-selected="false" id="c-tab-chatgdb" hidden>ChatGDB</button><button type="button" role="tab" data-p="appsaut" aria-selected="false">Sites connectés</button><button type="button" role="tab" data-p="session" aria-selected="false">Session</button></div>
+    <section class="panel stack" data-panneau="appsaut" hidden aria-labelledby="aa-titre">
+      <h2 id="aa-titre">Sites et applications autorisés</h2>
+      <p class="muted">Sites qui peuvent vous reconnaître grâce à votre compte de la fédération. Retirer un accès les déconnecte immédiatement.</p>
+      <ul class="aa-liste" id="aa-liste"><li class="muted">Chargement…</li></ul>
+    </section>
     <section class="panel stack c-chatgdb" data-panneau="chatgdb" hidden aria-label="Réglages de ChatGDB"><iframe id="c-cg" title="Réglages de ChatGDB" loading="lazy"></iframe></section>
     <section class="panel stack" data-panneau="profil" aria-labelledby="id-title">
       <h2 id="id-title">Identité</h2>
