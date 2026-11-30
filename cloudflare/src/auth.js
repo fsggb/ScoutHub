@@ -163,7 +163,9 @@ const RUBRIQUES = {
     filtre: (l, rang) => !!l[2] && (String(l[6] || "").toUpperCase() !== "LIMITE" || rang >= ROLES.indexOf("chef_groupe")), sortie: ["menu", "categorie", "titre", "lien", "remarques"] },
   "Revues": { feuille: "Revues", plage: "A2:C1000", min: "chef_unite", cols: ["nom", "numero", "fichier"] },
   "Tutos": { feuille: "Tutos", plage: "A2:F300", min: "chef_unite", cols: ["nom", "type", "lien", "video", "miniature", "description"] },
-  "Formulaires": { feuille: "Formulaires", plage: "A2:D300", min: "chef_unite", cols: ["titre", "lien", "description", "categorie"] },
+  // Formulaires d'inscription : les liens sont dans la feuille « Documentation » (catégorie « Formulaires d'inscription »), pas dans un onglet à part.
+  "Formulaires": { feuille: "Documentation", plage: "A2:H500", min: "chef_unite", cols: ["menu", "categorie", "titre", "lien", "etat", "camp", "acces", "remarques"],
+    filtre: (l, rang) => !!l[2] && slug(l[1]) === "formulaires-d-inscription" && (String(l[6] || "").toUpperCase() !== "LIMITE" || rang >= ROLES.indexOf("chef_groupe")), sortie: ["menu", "categorie", "titre", "lien", "remarques"] },
   "Agenda Fédé": { feuille: "Agenda Fédé", plage: "A2:F500", min: "equipe_nationale", cols: ["tache", "mois", "type", "description", "personne", "faite"] },
   "Lieux de camp": { feuille: "Lieux de camp", plage: "A2:L3000", min: "chef_unite", portee: true, cols: ["groupe", "unite", "annee", "region", "departement", "superficie", "feu", "bois", "eau", "frigos", "abris", "commentaire"] }
 };
@@ -487,7 +489,7 @@ export async function authRoute(req, env, url, json, erreur) {
         if (admin) return true;
         const vals = String(v || "").split(/[,;]/).map(x => x.trim()).filter(Boolean);
         if (!vals.length) return false;   // visibilité vide : jamais montré par défaut
-        return vals.some(x => { const k = slug(x); return k === "public" ? true : k === "all" ? membre : k === "equipe-nationale" ? ROLES.indexOf(role) >= ROLES.indexOf("equipe_nationale") && membre : k === "chefs" ? ROLES.indexOf(role) >= ROLES.indexOf("chef_unite") && membre : k === "chefs-de-groupe" ? ROLES.indexOf(role) >= ROLES.indexOf("chef_groupe") && membre : k === "admin" ? false : miens.has(k); });
+        return vals.some(x => { const k = slug(x); return k === "public" ? true : k === "all" ? true : k === "equipe-nationale" ? ROLES.indexOf(role) >= ROLES.indexOf("equipe_nationale") && membre : k === "chefs" ? ROLES.indexOf(role) >= ROLES.indexOf("chef_unite") && membre : k === "chefs-de-groupe" ? ROLES.indexOf(role) >= ROLES.indexOf("chef_groupe") && membre : k === "admin" ? false : miens.has(k); });
       };
       // La feuille « Outils » pilote la grille : A nom, B description, C image, D lien, E visibilité, F section, G ordre, H masqué,
       // I clé, J options (featured, crop). La feuille « Sections » donne l'ordre et la rangée des sections.
@@ -680,7 +682,7 @@ export async function authRoute(req, env, url, json, erreur) {
       }).map(l => { const o = {}; def.cols.forEach((c, i) => { if (sortie.includes(c)) o[c] = String(l[i] === undefined ? "" : l[i]).trim().slice(0, 4000); }); if (p.role === "admin" && !r.comme) o._n = numero.get(l); if (o.lien !== undefined) o.lien = lienHttps(o.lien); if (o.video !== undefined) o.video = lienHttps(o.video); return o; });
       for (const o of lignes) {   // jetons de miniature (1re page) pour les revues et les documents du Drive
         if (r.rubrique === "Revues" && /^Revues_Files_\/[^/]+$/i.test(o.fichier || "")) o.mini = await signerMini(env, "p:" + o.fichier);
-        else if (r.rubrique === "Administratif" && idDrive(o.lien)) o.mini = await signerMini(env, "i:" + idDrive(o.lien));
+        else if ((r.rubrique === "Administratif" || r.rubrique === "Formulaires") && idDrive(o.lien)) o.mini = await signerMini(env, "i:" + idDrive(o.lien));
       }
       return json(200, { ok: true, rubrique: r.rubrique, colonnes: sortie, lignes, portee: portee ? portee.acces : "tout" });
     }
@@ -777,7 +779,7 @@ export async function authRoute(req, env, url, json, erreur) {
           let r = "non";
           for (const k of vals) {
             if (k === "public") return "oui";
-            if (k === "all" && membre(id)) return "oui";
+            if (k === "all" && id !== "visiteur") return "oui";
             if (k === "equipe-nationale" && atLeast(id, "equipe_nationale")) return "oui";
             if (k === "chefs" && atLeast(id, "chef_unite")) return "oui";
             if (k === "chefs-de-groupe" && atLeast(id, "chef_groupe")) return "oui";

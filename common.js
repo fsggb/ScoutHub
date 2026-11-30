@@ -315,20 +315,35 @@
       p.append(lien("Mon compte et réglages", "compte.html", Hub.ICONS.compte),
         bouton("Changer de compte", () => Hub.logout(), Hub.ICONS.compte, ""), bouton("Se déconnecter", () => Hub.logout(), Hub.ICONS.deconnexion, "pop-danger"));
     },
+    // Liste des outils pour le menu des 9 points : le modèle du portail s'il est chargé, sinon la copie gardée, sinon le serveur (le menu ne
+    // dépend donc plus d'une visite préalable de la page Outils).
+    async appsMenu() {
+      try { if (window.Portail && Portail.model && Portail.model.apps) return Portail.model.apps; } catch {}
+      try { const m = (JSON.parse(localStorage.getItem("scouthub.portail.vue") || "null") || {}).m; if (m && m.apps && m.apps.length) return m.apps; } catch {}
+      const intra = !!window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET;
+      const o = await Hub.call("outils");
+      return (o.outils || []).filter(t => t.lien && !t.masque).map(t => ({
+        id: String(t.nom || "").toLowerCase(), nom: String(t.nom).slice(0, 40), fede: !!t.fede, masque: false,
+        url: intra ? String(t.lien).replace(/^https:\/\/fsggb\.github\.io\/(ScoutMap|CathIA|ScoutDraft|ScoutCAD|ChatGDB)\//, "$1/") : t.lien,
+        icone: /^assets\//.test(t.image || "") ? t.image : (intra && /^images\//i.test(t.image || "") ? "/img/" + t.image.split("/").map(encodeURIComponent).join("/") : (/^https:\/\//.test(t.image || "") ? t.image : "assets/fsggb.png")),
+        local: !!t.local || /^(?![a-z]+:)/.test(t.lien) || intra
+      }));
+    },
     menuApplications(ancre) {
       const p = Hub._pop(ancre, "pop-apps"); if (!p) return;
       const el = (t, props = {}, ...k) => { const n = Object.assign(document.createElement(t), props); n.append(...k); return n; };
-      let apps = []; try { apps = (window.Portail && Portail.model ? Portail.model.apps : (JSON.parse(localStorage.getItem("scouthub.portail.vue") || "null") || {}).m.apps) || []; } catch {}
+      const tuile = (nom, href, img, externe, svg) => { const a = el("a", { className: "pop-tuile", href }); if (externe) { a.target = "_blank"; a.rel = "noopener"; } if (svg) { const c = el("span", { className: "pop-ico" }); c.innerHTML = svg; a.append(c); } else { const i = el("img", { alt: "", loading: "lazy" }); i.src = img; i.onerror = () => { i.src = "assets/fsggb.png"; }; a.append(i); } a.append(el("span", { textContent: nom })); return a; };
+      const rubrique = (titre, liste) => { if (!liste.length) return null; const h = el("h3", { className: "pop-titre", textContent: titre }), g = el("div", { className: "pop-grille" }); liste.forEach(x => g.append(x)); return [h, g]; };
+      // « Outils » se présente comme une application de plus (icône de clé), en tête de la rubrique de la fédération.
+      const cle = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.1L3.5 17.2a2 2 0 0 0 2.8 2.8l5.8-5.8a4 4 0 0 0 5.1-5.4l-2.5 2.5-2.2-.5-.5-2.2z"/></svg>';
       const ok = a => !a.masque && a.url && !(typeof Hub.masquePerso === "function" && Hub.masquePerso(a.id));
-      const fede = apps.filter(a => ok(a) && a.fede).slice(0, 12), bureau = ["word", "excel", "powerpoint", "acrobat"].map(n => apps.find(a => ok(a) && String(a.id) === n)).filter(Boolean);
-      const tuile = (nom, href, img, externe) => { const a = el("a", { className: "pop-tuile", href }); if (externe) { a.target = "_blank"; a.rel = "noopener"; } const i = el("img", { alt: "", loading: "lazy" }); i.src = img; i.onerror = () => { i.src = "assets/fsggb.png"; }; a.append(i, el("span", { textContent: nom })); return a; };
-      const rubrique = (titre, liste) => { if (!liste.length) return; p.append(el("h3", { className: "pop-titre", textContent: titre })); const g = el("div", { className: "pop-grille" }); liste.forEach(x => g.append(x)); p.append(g); };
       const dApp = a => tuile(a.nom, a.url, /^(assets|https:|\/img\/)/.test(a.icone || "") ? a.icone : "assets/fsggb.png", !a.local);
-      rubrique("Applications de la fédération", fede.map(dApp));
-      p.append(el("a", { className: "pop-tous", href: "outils.html", textContent: "Tous les outils →" }));
-      rubrique("Bureautique", bureau.map(dApp));
+      const fedeBloc = el("div", {}); p.append(fedeBloc);
+      const dessinerFede = apps => { fedeBloc.textContent = ""; const r = rubrique("Applications de la fédération", [tuile("Outils", "outils.html", "", false, cle), ...apps.filter(a => ok(a) && a.fede).slice(0, 11).map(dApp)]); if (r) fedeBloc.append(...r); };
+      dessinerFede([]);   // « Outils » est là tout de suite ; le reste arrive dès que la liste est lue
+      Hub.appsMenu().then(dessinerFede).catch(() => {});
       const G = [["Gmail", "https://mail.google.com/", "https://www.gstatic.com/images/branding/product/2x/gmail_2020q4_48dp.png"], ["Drive", "https://drive.google.com/", "https://www.gstatic.com/images/branding/product/2x/drive_2020q4_48dp.png"], ["Agenda", "https://calendar.google.com/", "https://www.gstatic.com/images/branding/product/2x/calendar_2020q4_48dp.png"]];
-      rubrique("Google Workspace", G.map(([n, h, i]) => tuile(n, h, i, true)));
+      const g = rubrique("Google Workspace", G.map(([n, h, i]) => tuile(n, h, i, true))); if (g) p.append(...g);
     },
 
     // Bandeau permanent pendant une simulation : on sait toujours qui on est « censé » être, et on peut en sortir d'un clic.
