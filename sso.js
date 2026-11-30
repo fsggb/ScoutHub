@@ -20,7 +20,9 @@
  *   data-scopes="profil drive.file calendar"   droits annoncés à la personne (voir ScoutHubSSO.SCOPES) ; défaut « profil »
  *   data-app="Nom de l'outil"                  nom montré sur l'écran d'autorisation
  *   data-mode="auto|redirect|popup"            auto : redirection sur un site http(s), fenêtre sur un fichier local
- *   data-auto="non"                            ne redirige pas tout seul : la page appelle ScoutHubSSO.login() (bouton)
+ *   data-auto="non"                            ne fait rien tout seul : la page appelle ScoutHubSSO.login() (bouton)
+ *                                              (sans cette option : redirection automatique sur un site http(s) ; sur un fichier local, la
+ *                                              connexion s'ouvre au premier appui/clic/touche ; l'événement « scouthub-sso » annonce l'identité)
  *   data-persister="oui"                       garde la connexion dans le stockage local du site (par défaut : seulement le temps de l'onglet ;
  *                                              la connexion durable est celle de l'intranet, jamais celle du site)
  *
@@ -54,7 +56,7 @@
   const effectif = () => MODE === "popup" ? "popup" : MODE === "redirect" ? "redirect" : (/^https?:$/.test(location.protocol) ? "redirect" : "popup");
   const retourPropre = () => { const u = new URL(location.href); ["scouthub_code", "scouthub_state", "scouthub_erreur"].forEach(k => u.searchParams.delete(k)); u.hash = ""; return u.href; };
   const adresseAutorisation = (mode, challenge, state) => HUB + "/autoriser.html?" + new URLSearchParams({ mode, challenge, state, scopes: DROITS.join(" "), nom: NOM || document.title.slice(0, 60), ...(mode === "popup" ? { origine: /^https?:/.test(location.origin) ? location.origin : "null" } : { retour: retourPropre() }) });
-  function garder(o) { etat.user = o.user; etat.jeton = o.jeton; etat.scopes = o.scopes || []; mem.ecrire(K.jeton, o.jeton); mem.ecrire(K.user, JSON.stringify(o.user)); mem.ecrire(K.scopes, (o.scopes || []).join(" ")); return o.user; }
+  function garder(o) { etat.user = o.user; etat.jeton = o.jeton; etat.scopes = o.scopes || []; mem.ecrire(K.jeton, o.jeton); mem.ecrire(K.user, JSON.stringify(o.user)); mem.ecrire(K.scopes, (o.scopes || []).join(" ")); try { window.dispatchEvent(new CustomEvent("scouthub-sso", { detail: o.user })); } catch { /* ignoré */ } return o.user; }
   const echanger = (code, verifier) => api("/auth/app/echanger", { code, verifier }).then(garder);
 
   // ---------- connexion ----------
@@ -104,6 +106,12 @@
     // 3. personne : sur un site http(s), la page va demander à l'intranet (silencieux si déjà autorisée) ; une seule tentative toutes les 30 s
     if (ds.auto !== "non" && effectif() === "redirect") {
       if (Date.now() - (+ss.lire(K.essai) || 0) > 30000) { ss.ecrire(K.essai, String(Date.now())); login({ mode: "redirect" }); return new Promise(() => {}); }
+    }
+    // 4. page ouverte depuis un fichier (pas de redirection possible) : la connexion s'ouvre dès le PREMIER geste de la personne n'importe où dans la page
+    // (appui, clic, touche) : pas de bouton à viser, et le navigateur accepte la fenêtre puisqu'elle suit un geste.
+    if (ds.auto !== "non" && effectif() === "popup") {
+      const lancer = () => { ["pointerdown", "keydown"].forEach(e => removeEventListener(e, lancer, true)); login().catch(() => { /* fenêtre fermée ou bloquée : la page peut proposer un bouton */ }); };
+      ["pointerdown", "keydown"].forEach(e => addEventListener(e, lancer, { capture: true }));
     }
     return null;
   }
