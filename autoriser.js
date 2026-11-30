@@ -14,7 +14,7 @@
   const scopes = (p.get("scopes") || "profil").split(/[\s,]+/).filter(x => /^[a-z0-9._:\/-]{1,80}$/i.test(x)).slice(0, 20);
   let retour = "", origine = "";
   if (mode === "redirect") { try { const u = new URL(p.get("retour") || ""); retour = u.href; origine = u.origin; } catch { origine = ""; } }
-  else origine = p.get("origine") || "null";
+  else { origine = p.get("origine") || "null"; if (!/^https?:\/\//.test(origine)) origine = "null"; }   // page ouverte depuis un fichier : origine « null »
   const erreur = m => { zone.textContent = ""; zone.append(el("div", { className: "aut-carte" }, el("h1", { textContent: "Connexion impossible" }), el("p", { textContent: m }))); };
   if (!origine || !/^[A-Za-z0-9_-]{43}$/.test(challenge)) return erreur("La demande est incomplète : l'application doit fournir son adresse de retour et sa preuve de connexion.");
   const user = await Hub.requireUser(); if (!user) return;   // pas connecté : l'intranet renvoie vers la connexion puis revient ici
