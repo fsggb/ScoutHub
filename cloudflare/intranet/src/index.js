@@ -221,7 +221,7 @@ export default {
       const propre = new Headers(); for (const h of ["accept", "accept-language", "user-agent", "range", "if-none-match"]) { const v = req.headers.get(h); if (v) propre.set(h, v); }
       const r = await env[OUTILS[outil]].fetch(new Request(new URL(reste + url.search, "https://outil.interne"), { method: req.method, headers: propre }));
       const h = new Headers(r.headers); h.delete("set-cookie"); h.set("cache-control", "private, no-cache"); for (const [k, v] of Object.entries(SECURITE)) h.set(k, v);
-      return avecVignette(new Response(r.body, { status: r.status, headers: h }));
+      return new Response(r.body, { status: r.status, headers: h });   // outils à Worker propre (ChatGDB) : ils portent déjà l'en-tête du portail, pas de pastille
     }
 
     // ----- pages et fichiers -----

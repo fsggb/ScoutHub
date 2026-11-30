@@ -456,7 +456,7 @@
       // Chacun ne voit que ce qui le concerne : visiteur = Accueil et Outils ; membre = + Documentation ; chef (unité, groupe), équipe nationale, administrateur = + Inscriptions, Partage, ChatGDB.
       const role = user ? Hub.normRole(user.role) : "", membre = !!user && user.fsggb !== false, chef = ["chef_unite", "chef_groupe", "equipe_nationale", "admin"].includes(role);
       const t = Hub.TABS.filter(([id]) => id === "accueil" || id === "outils" || (id === "documentation" && membre) || (id === "inscriptions" && chef && membre));
-      if (chef) { t.push(["partage", "Partage", "partage.html"]); t.push(["chatgdb", "ChatGDB", "chatgdb.html"]); }
+      if (chef) { t.push(["partage", "Partage", "partage.html"]); t.push(["chatgdb", "ChatGDB", new URL("../ChatGDB/", ROOT).pathname]); }   // ChatGDB : vraie page du portail (plus d'iframe)
       return t;
     },
     TABS: [["accueil", "Accueil", "index.html"], ["documentation", "Documentation", "documentation.html"], ["inscriptions", "Inscriptions", "inscriptions.html"], ["outils", "Outils", "outils.html"]],
