@@ -51,6 +51,24 @@ Un exemple complet et minimal tourne ici : `exemple-sso.html` (identifiant `exem
 
 Les outils publiés sur `fsggb.github.io` partagent en plus le même stockage local que ScoutHub : si la personne est déjà connectée au portail, `sso.js` la reconnaît sans même passer par l'intranet.
 
+## Selon l'outil : juste l'identité, ou aussi les services Google
+
+Un outil choisit **au moment de l'appel** ce dont il a besoin ; l'autorisation n'est demandée à la personne que dans ce cas.
+
+| Besoin | Code | Ce que la personne voit |
+|---|---|---|
+| Savoir qui est là (nom, adresse, rôle fédéral, photo, compte hors fédération ?) | `const user = await ScoutHubSSO.ready;` | rien (connexion déjà faite) |
+| Accéder à son Drive, Agenda, Sheets, Gmail… | `const jeton = await ScoutHubSSO.google(["drive.file", "calendar"]);` | une fenêtre Google « autoriser l'accès », une fois par droit |
+| Appeler directement l'API Google | `await ScoutHubSSO.fetchGoogle(url, { scopes: ["sheets"], method, body })` | idem |
+
+`user` contient : `email`, `name`, `picture`, `role` (`adherent`, `parent`, `chef_unite`, `chef_groupe`, `equipe_nationale`, `admin`), `fsggb` (`false` = compte hors fédération), `groupe_id`, `unite_id`.
+
+Noms courts reconnus par `google()` (`ScoutHubSSO.SCOPES` donne la liste) : `profil`, `drive`, `drive.file`, `drive.readonly`, `drive.appdata`, `sheets`, `sheets.readonly`, `docs`, `docs.readonly`, `slides`, `calendar`, `calendar.readonly`, `calendar.events`, `gmail.readonly`, `gmail.send`, `gmail.compose`, `gmail`, `contacts`, `contacts.readonly`, `tasks`, `forms`, `forms.reponses`, `youtube`, `photos`, `meet`, `chat` ; toute adresse complète `https://www.googleapis.com/auth/…` est aussi acceptée, ce qui couvre tous les services Google.
+
+**Règle de prudence** : demander le droit le plus étroit (`drive.file` = seulement les fichiers créés ou ouverts par l'outil, plutôt que `drive` = tout le Drive). Le jeton Google dure une heure, reste en mémoire dans la page et n'est jamais envoyé aux serveurs de la fédération.
+
+**Une seule fois, côté Google (administrateur)** : dans la console Google Cloud, projet « intranet-general », client OAuth « Intranet general - Web » : (1) ajouter l'origine du site de l'outil dans « Origines JavaScript autorisées » ; (2) dans « Écran de consentement », déclarer les droits utilisés. Type d'application **« Interne »** (Google Workspace de la fédération) : aucune vérification Google n'est nécessaire, mais seules les adresses `@fsggb.fr` peuvent autoriser ces droits ; un compte hors fédération ne peut pas utiliser les services Google d'un outil.
+
 ## Brancher un outil Google Apps Script
 
 Un script Apps Script s'exécute côté serveur : c'est lui qui vérifie le code (il n'y a pas de `localStorage` à partager).
@@ -67,6 +85,8 @@ function doGet(e) {
   // … la suite de l'application, avec u.email / u.role
 }
 ```
+
+Pour utiliser les services Google dans un script Apps Script, déclarer les droits dans `appsscript.json` (`oauthScopes`) : le script s'exécute alors au nom de la personne, sans passer par `ScoutHubSSO.google()`.
 
 Le code reçu (`?code=…&aud=agenda`) ne sert qu'une fois : l'application ne doit pas le garder, ni se fier à une adresse e-mail passée dans l'URL.
 

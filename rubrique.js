@@ -28,6 +28,7 @@
   const aller = n => { ctxObj.chemin = ctxObj.chemin.slice(0, n); afficher(); ctxObj.fil(); };
   ctxObj.fil = () => { const c = ctxObj.chemin, it = [...baseFil(), { label: nom || "Rubrique", ...(c.length ? { onClick: () => aller(0) } : {}) }]; c.forEach((x, i) => it.push({ label: x, ...(i < c.length - 1 ? { onClick: () => aller(i + 1) } : {}) })); Hub.renderFil(it); };
   ctxObj.filDoc = (titre, retour) => { const c = ctxObj.chemin, it = [...baseFil(), { label: nom || "Rubrique", onClick: () => { retour(); aller(0); } }]; c.forEach((x, i) => it.push({ label: x, onClick: () => { retour(); aller(i + 1); } })); it.push({ label: titre }); Hub.renderFil(it); };
+  { const d0 = (new URLSearchParams(location.search).get("d") || "").split("|").filter(Boolean); if (d0.length) ctxObj.chemin = d0; }   // retour depuis un document : on rouvre le bon dossier
   const ctx = () => ctxObj;
   const MOIS = t => { const m = String(t).match(/^\s*(\d+)/); return m ? +m[1] : 99; };
   const ORDRE_MOIS = n => n;   // « 1 - Septembre » … « 10 - Juin » : le numéro donne déjà l'ordre de l'année scoute (tri numérique, pas alphabétique)
