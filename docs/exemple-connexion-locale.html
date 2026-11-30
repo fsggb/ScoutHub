@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- Page d'essai de la connexion unifiée FSGGB. À enregistrer sur un ordinateur ou un téléphone et à ouvrir telle quelle (fichier local) :
+     rien à installer, rien à déclarer. Le bouton ouvre la fenêtre de connexion de l'intranet. -->
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Essai connexion FSGGB</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:30px auto;padding:0 16px}button{font:inherit;padding:10px 16px;border-radius:10px;border:1px solid #888;background:#fff}pre{background:#f4f4f8;padding:10px;border-radius:8px;overflow:auto}</style></head>
+<body>
+<h1>Essai de connexion</h1>
+<p id="etat">Chargement…</p>
+<p><button id="entrer">Se connecter avec la fédération</button> <button id="sortir" hidden>Se déconnecter</button></p>
+<pre id="detail" hidden></pre>
+<script src="https://intranet.fsggb.workers.dev/sso.js" data-scopes="profil" data-app="Essai local" data-auto="non"></script>
+<script>
+  const montrer = u => { etat.textContent = u ? "Bonjour " + (u.name || u.email) : "Pas connecté."; detail.hidden = !u; detail.textContent = u ? JSON.stringify(u, null, 2) : ""; entrer.hidden = !!u; sortir.hidden = !u; };
+  ScoutHubSSO.ready.then(montrer);
+  entrer.onclick = () => ScoutHubSSO.login().then(montrer, e => alert(e.message));
+  sortir.onclick = () => ScoutHubSSO.logout().then(() => montrer(null));
+</script></body></html>

@@ -16,14 +16,17 @@ const gestionnaire = {
   },
   async traiter(req, env) {
     const origine = req.headers.get("Origin") || "", entetes = cors(env, origine), url = new URL(req.url);
-    const json = (status, o) => new Response(JSON.stringify(o), { status, headers: { ...entetes, "content-type": "application/json", "cache-control": "no-store" } });
+    const json = (status, o) => new Response(JSON.stringify(o), { status, headers: { ...entetes, ...(["/auth/app/echanger", "/auth/app/moi", "/auth/app/deconnecter"].includes(url.pathname) ? { "Access-Control-Allow-Origin": "*" } : {}), "content-type": "application/json", "cache-control": "no-store" } });
     const erreur = (status, message) => json(status, { type: "error", error: { message } });
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: entetes });
     if (req.method === "GET" && url.pathname === "/") return json(200, { ok: true, service: "auth" });
     if (req.method !== "POST") return erreur(405, "Méthode refusée.");
     const serveurAServeur = !origine && (url.pathname === "/auth/echange/valider" || url.pathname === "/auth/session/valider");
     // Applications extérieures (APPS_ORIGINES) : seulement les trois routes de la connexion unifiée, jamais le reste de l'API.
-    const routeSso = ["/auth/echange/valider", "/auth/me", "/auth/logout"].includes(url.pathname) && String(env.APPS_ORIGINES || "").split(",").map(s => s.trim()).includes(origine);
+    // Connexion unifiée libre : ces routes n'utilisent aucun cookie (jeton ou code + preuve dans le corps) ; elles sont donc ouvertes à toute origine, y compris une page locale (« null »).
+    const routeLibre = ["/auth/app/echanger", "/auth/app/moi", "/auth/app/deconnecter"].includes(url.pathname);
+    if (req.method === "OPTIONS" && routeLibre) return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "content-type", "Access-Control-Max-Age": "86400" } });
+    const routeSso = routeLibre || ["/auth/echange/valider", "/auth/me", "/auth/logout"].includes(url.pathname) && String(env.APPS_ORIGINES || "").split(",").map(s => s.trim()).includes(origine);
     if (!serveurAServeur && !routeSso && !String(env.ORIGINES || "").split(",").map(s => s.trim()).includes(origine)) return erreur(403, "Origine refusée.");
     if (url.pathname.startsWith("/auth/")) return authRoute(req, env, url, json, erreur);
     return erreur(404, "Adresse inconnue.");
