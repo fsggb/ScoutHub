@@ -40,6 +40,9 @@
   // Retour vers l'application ou la page qui a demandé la connexion (adresses relatives du site uniquement).
   function goNext() {
     let next = new URLSearchParams(location.search).get("next");
+    // Page d'autorisation d'une application (connexion unifiée) : son adresse porte une longue liste de paramètres (adresse de retour, preuve…)
+    // qui ne passent pas le filtre ci-dessous ; on accepte la page elle-même (c'est elle qui valide ses paramètres), jamais un autre chemin.
+    if (next && /^autoriser\.html(\?.*)?$/.test(next) && next.length < 3000) { location.replace(next); return true; }
     if (next && /^[\w\-\/.?=&%]+$/.test(next) && !next.startsWith("//") && !/^[a-z]+:/i.test(next)) {
       // Sans « / » de tête : relatif au portail (ex. « compte.html », envoyé par Hub.toLogin() pour une page de
       // ScoutHub lui-même). Avec un « / » de tête : adresse absolue réelle d'une autre application de la fédération
