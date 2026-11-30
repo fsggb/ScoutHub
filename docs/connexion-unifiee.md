@@ -41,6 +41,12 @@ Page ──► auth /auth/app/echanger { code, verifier }  ──► identité +
 - **Sites de la fédération** (`fsggb.github.io`, `intranet…`, `*.fsggb.fr`) qui ne demandent que l'identité : autorisés d'office, rien à afficher.
 - `http://` n'est accepté que pour `localhost`, `127.0.0.1` et le réseau local (essais) ; partout ailleurs `https://` est obligatoire.
 
+## Où est gardée la connexion
+
+La référence durable de la connexion est **l'intranet** (son cookie de session) : le site qui utilise `sso.js` n'en garde rien de durable. Par défaut, la page ne retient l'identité que **le temps de l'onglet** (`sessionStorage`, effacé à la fermeture) pour éviter un aller-retour à chaque page ; à l'ouverture suivante, elle redemande à l'intranet, silencieusement. `data-persister="oui"` permet de la garder dans le stockage local du site (outil utilisable hors connexion).
+
+**Limite des navigateurs** : un site ne peut pas lire le cookie ni le stockage d'un autre site (Chrome, Safari, Firefox et Brave cloisonnent le stockage des cadres tiers). La reconnaissance « sans rien faire » passe donc par une **redirection invisible** vers l'intranet, qui n'existe que pour une page `http(s)`. Une page ouverte depuis un **fichier** (`file://`) ne peut pas recevoir de redirection : elle demande **un clic** (fenêtre), une fois par ouverture de l'onglet.
+
 ## Ce que reçoit l'application
 
 | Besoin | Code |
