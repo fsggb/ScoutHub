@@ -288,11 +288,20 @@ async function appelSheets(env, chemin, corps, methode = "POST") {
   return j;
 }
 // data : [{ range: "Outils!A5:B5", values: [[...]] }]
+// Garde-fou : le serveur ne peut écrire QUE dans ces onglets (jamais « Administrateur », « Equipe nationale », « Groupes et unités » ni les
+// onglets de données des jeunes), quoi que demande le code appelant. Limite les dégâts si une route était un jour mal protégée.
+const ONGLETS_ECRITURE = new Set(["Outils", "Sections", "Textes", "Accueil", "Menu", "Documentation", "Bibliographie", "Revues", "Tutos", "Agenda Fédé", "Lieux de camp", "Partage aux assistants", "Formulaires"]);
+function verifierPlageEcriture(plage) {
+  const nom = String(plage || "").split("!")[0].replace(/^'|'$/g, "").replace(/''/g, "'");
+  if (!ONGLETS_ECRITURE.has(nom)) throw new Erreur("Écriture refusée dans l'onglet « " + nom + " ».", 403);
+}
 async function ecrireFeuille(env, data, plagesAOublier) {
+  for (const d of data || []) verifierPlageEcriture(d.range);
   if (data.length) await appelSheets(env, "/values:batchUpdate", { valueInputOption: "USER_ENTERED", data });
   await oublierFeuilles(env, plagesAOublier || []);
 }
 async function ajouterFeuille(env, plage, ligne, plagesAOublier) {
+  verifierPlageEcriture(plage);
   await appelSheets(env, "/values/" + encodeURIComponent(plage) + ":append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS", { values: [ligne] });
   await oublierFeuilles(env, plagesAOublier || []);
 }
