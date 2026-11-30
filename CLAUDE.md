@@ -47,6 +47,10 @@ Les sessions cloud repartent d'un conteneur neuf : ces outils disparaissent et s
 - Fusionner sur `main` déclenche le déploiement par **Cloudflare** (Workers Builds) : auth `cloudflare/auth`, donnees `cloudflare/donnees`, scouthub `cloudflare`,
   intranet `cloudflare/intranet` (build `node construire.mjs`), chatgdb (dépôt ChatGDB, build `sh scripts/construire-worker.sh`).
   `.github/workflows/cloudflare.yml` n'est qu'un secours manuel.
+- **Builds ciblés (30/11/2026)** : chaque Worker ne se reconstruit que si ses fichiers changent (« Build watch paths », réglés par l'API Builds avec le jeton `scouthub-wrangler-cli-2026-11`) :
+  `auth` = `cloudflare/auth/*` + `cloudflare/src/*` ; `donnees` = `cloudflare/donnees/*` + `cloudflare/src/*` ; `scouthub` = `cloudflare/src/*` + `cloudflare/wrangler.jsonc` ;
+  `intranet` = tout sauf `cloudflare/auth/*` et `cloudflare/donnees/*`. Un changement du portail (pages, scripts, styles) ne relance donc que l'intranet (~2 min au lieu de ~7).
+  Si un Worker n'a pas redéployé après une fusion : vérifier ces chemins (`GET /accounts/<id>/builds/workers/<tag>/triggers`) avant de soupçonner le code.
 - Un Worker par outil : l'intranet sert `/ChatGDB/*` via la liaison `CHATGDB`. Ajouter un outil = table `OUTILS` dans `cloudflare/intranet/src/index.js`
   + liaison dans `cloudflare/intranet/wrangler.jsonc` (le Worker de l'outil doit exister avant).
 - Accès chef : feuille « Groupes et unités » (synchronisation à 23 h UTC, vérification à l'arrivée, ou Administration > Données > Tout synchroniser).
