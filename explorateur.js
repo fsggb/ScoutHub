@@ -84,7 +84,7 @@
   function icone(it) { return /youtu/i.test(it.lien || it.video || "") ? "▶" : /\.pdf|fichier|Revues_Files/i.test(it.fichier || it.lien || "") ? "PDF" : it.lien ? "↗" : "📖"; }
   const tailleLisible = o => o < 1024 ? o + " o" : o < 1048576 ? Math.round(o / 1024) + " Ko" : (o / 1048576).toFixed(o < 10485760 ? 1 : 0).replace(".", ",") + " Mo";
   function rendre(items, ctx) {
-    const mode = (() => { try { return localStorage.getItem("scouthub.docs.mode") || "icones"; } catch { return "icones"; } })();
+    const mode = (() => { try { return localStorage.getItem("scouthub.docs.mode2") || "icones"; } catch { return "icones"; } })();
     const recherche = !!(ctx.recherche && ctx.recherche()), edition = Hub.edition();
     // Une carte (document, vidéo, fiche) : ouvre le lecteur, ou la fenêtre de modification en mode édition.
     const carteDe = (it, plat) => {
@@ -95,8 +95,9 @@
       const taille = el("span", { className: "ex-taille" });
       if (mode === "liste" && it.mini && /\/miniature\//.test(it.mini)) fetch(it.mini.replace("/miniature/", "/taille/"), { credentials: "same-origin" }).then(r => r.ok ? r.json() : null).then(o => { if (o && o.size) taille.textContent = tailleLisible(o.size); }).catch(() => {});
       const carte = el("div", { className: "ex-item" + (ouvrable ? " ouvrable" : ""), tabIndex: 0, role: "button" }, cadre,
-        el("div", { className: "ex-texte" }, el("strong", { textContent: sansMarques(it.titre) }), ...(sous ? [el("small", { className: "muted", textContent: sous })] : []), ...(it.desc ? [riche(el("div", { className: "ex-resume" }), it.desc)] : [])));
+        el("div", { className: "ex-texte" }, el("strong", { textContent: sansMarques(it.titre) }), ...(sous ? [el("small", { className: "muted", textContent: sous })] : []), ));
       if (mode === "liste") carte.append(taille);
+      { const brut = String(it.desc || "").replace(/<[^>]*>|\*\*|__|`/g, "").replace(/\s+/g, " ").trim(); const infobulle = [sansMarques(it.titre), it.sous, brut].filter(Boolean).join("\n").slice(0, 500); if (infobulle) carte.title = infobulle; }
       const agir = () => { if (ctx.verrou && Date.now() < ctx.verrou) return; if (edition) dialogueEdition(it, ctx, ctx.rafraichir); else if (it.fichier && intranet()) ouvrir("/fichier/" + it.fichier.split("/").map(encodeURIComponent).join("/"), it.titre, ctx); else if (it.video || it.lien) ouvrir(it.video || it.lien, it.titre, ctx); else fiche(it); };
       carte.onclick = agir; carte.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); agir(); } };
       if (edition) carte.title = "Cliquer pour modifier"; return carte;
@@ -124,7 +125,7 @@
     for (const [k, liste] of [...contenu]) { if (liste.length === 1) { fichiers.push(liste[0]); dossiers.delete(k); contenu.delete(k); } }
     const zone = el("div", { className: "ex ex-" + mode });
     if (dossiers.size) {
-      const g = el("div", { className: "ex-grille ex-dossiers" });
+      const g = el("div", { className: mode === "liste" ? "ex-liste ex-dossiers-l" : "ex-grille ex-dossiers" });
       [...dossiers].sort((a, b) => a[0].localeCompare(b[0], "fr")).forEach(([cle0, n]) => {
         const { nom, prof } = aplatir(cle0);
         const c = el("div", { className: "ex-item ex-dossier ouvrable", tabIndex: 0, role: "button" }, el("div", { className: "ex-mini ex-dos" }, "📁"), el("div", { className: "ex-texte" }, el("strong", { textContent: nom }), el("small", { className: "muted", textContent: n + " élément" + (n > 1 ? "s" : "") })));
@@ -150,8 +151,8 @@
   }
   function barreMode(rafraichir, ctx) {
     if (document.getElementById("ex-mode")) return;
-    const b = el("div", { id: "ex-mode", className: "ex-mode", role: "group", ariaLabel: "Affichage" }), mode = () => { try { return localStorage.getItem("scouthub.docs.mode") || "icones"; } catch { return "icones"; } };
-    [["icones", "▦", "Icônes"], ["liste", "☰", "Liste"]].forEach(([m, sym, lib]) => { const x = el("button", { type: "button", className: "ghost small", textContent: sym + " " + lib, ariaPressed: String(mode() === m) }); x.onclick = () => { try { localStorage.setItem("scouthub.docs.mode", m); } catch {} b.querySelectorAll("button[aria-pressed]").forEach(y => y.setAttribute("aria-pressed", String(y === x))); rafraichir(); }; b.append(x); });
+    const b = el("div", { id: "ex-mode", className: "ex-mode", role: "group", ariaLabel: "Affichage" }), mode = () => { try { return localStorage.getItem("scouthub.docs.mode2") || "icones"; } catch { return "icones"; } };
+    [["icones", "▦", "Icônes"], ["liste", "☰", "Liste"]].forEach(([m, sym, lib]) => { const x = el("button", { type: "button", className: "ghost small", textContent: sym + " " + lib, ariaPressed: String(mode() === m) }); x.onclick = () => { try { localStorage.setItem("scouthub.docs.mode2", m); } catch {} b.querySelectorAll("button[aria-pressed]").forEach(y => y.setAttribute("aria-pressed", String(y === x))); rafraichir(); }; b.append(x); });
     if (Hub.edition() && ctx) {   // mode édition : ajouter un élément dans le dossier ouvert
       const INIT = { Administratif: ["menu", "categorie"], Bibliographie: ["categorie"], Revues: ["nom"], Tutos: ["type"] };
       b.append(el("button", { type: "button", className: "barre-btn", textContent: "+ Élément", onclick: () => { const v = {}; (INIT[ctx.rubrique] || []).forEach((c, i) => { if (ctx.chemin[i]) v[c] = ctx.chemin[i]; }); dialogueAjout(ctx, v); } }));

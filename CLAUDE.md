@@ -28,6 +28,7 @@ Les sessions cloud repartent d'un conteneur neuf : ces outils disparaissent et s
    Sur le PC de l'utilisateur, ces commandes se lancent dans PowerShell, puis on redémarre Claude Code.
 
 ## Repères (état au 28/11/2026)
+- **Connexion unifiée des outils** : `sso.js` (une balise) + `/sortie/<outil>` ; mode d'emploi `docs/connexion-unifiee.md`, consignes à donner aux IA `docs/connexion-unifiee-pour-ia.md`, exemple `exemple-sso.html`.
 - **Plus d'Apps Script** : le serveur d'origine (`backend/`) est abandonné (son adresse ne répond plus) ; tout passe par Cloudflare. Ne pas y retoucher.
 - **Architecture** : voir `docs/architecture-cible.md`. Portail (ce dépôt) = sites statiques ; Workers : `auth` (comptes, sessions, outils, textes),
   `donnees` (miroir chiffré des feuilles, registre), `scouthub` (API du portail + ChatGDB : /chat, /chatgdb/*), `intranet` (sert le portail aux membres connectés,
