@@ -45,6 +45,8 @@ Page ──► auth /auth/app/echanger { code, verifier }  ──► identité +
 
 La référence durable de la connexion est **l'intranet** (son cookie de session) : le site qui utilise `sso.js` n'en garde rien de durable. Par défaut, la page ne retient l'identité que **le temps de l'onglet** (`sessionStorage`, effacé à la fermeture) pour éviter un aller-retour à chaque page ; à l'ouverture suivante, elle redemande à l'intranet, silencieusement. `data-persister="oui"` permet de la garder dans le stockage local du site (outil utilisable hors connexion).
 
+**Reconnaissance silencieuse (aucun clic, aucune redirection)** : à chaque ouverture, `sso.js` interroge d'abord l'intranet (`/_app/silencieux`) avec le cookie du gestionnaire de connexion (`sh_sso`, `SameSite=None`). Si la personne est connectée **et** a déjà autorisé ce site, elle reçoit son code immédiatement. Cela dépend du navigateur : Chrome et Edge laissent encore passer ces cookies « de tiers » ; Brave, Safari et Firefox les bloquent (c'est leur protection contre le pistage) : la page passe alors à la redirection invisible (site `http(s)`) ou au clic (fichier local).
+
 **Limite des navigateurs** : un site ne peut pas lire le cookie ni le stockage d'un autre site (Chrome, Safari, Firefox et Brave cloisonnent le stockage des cadres tiers). La reconnaissance « sans rien faire » passe donc par une **redirection invisible** vers l'intranet, qui n'existe que pour une page `http(s)`. Une page ouverte depuis un **fichier** (`file://`) ne peut pas recevoir de redirection : elle demande **un clic** (fenêtre), une fois par ouverture de l'onglet.
 
 ## Ce que reçoit l'application

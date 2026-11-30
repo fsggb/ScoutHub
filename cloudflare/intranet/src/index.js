@@ -25,6 +25,9 @@ const b64ToBytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 const extOf = p => { const i = p.lastIndexOf("."); return i < 0 ? "" : p.slice(i); };
 const lireCookie = (req, nom) => { const m = (req.headers.get("cookie") || "").match(new RegExp("(?:^|;\\s*)" + nom + "=([0-9a-f]{20,200})")); return m ? m[1] : ""; };
 const cookie = (env, valeur, duree) => `${COOKIE}=${valeur}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${duree}`;
+// Cookie « reconnaissance silencieuse » : envoyé aussi quand une page d'un AUTRE site interroge l'intranet (SameSite=None), mais il ne sert qu'à
+// /_app/silencieux, qui ne rend un code qu'à un site que la personne a déjà autorisé. Le cookie de session du portail reste SameSite=Lax.
+const COOKIE_SSO = "sh_sso", cookieSso = (valeur, duree) => `${COOKIE_SSO}=${valeur}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=${duree}`;
 const reponseJson = (status, o, extra = {}) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...SECURITE, ...extra } });
 const erreur = (status, message) => reponseJson(status, { type: "error", error: { message } });
 
@@ -165,7 +168,20 @@ export default {
       const jeton = typeof corps.token === "string" && /^[0-9a-f]{20,200}$/.test(corps.token) ? corps.token : "";
       const { o } = jeton ? await auth(env, "/auth/me", { token: jeton }) : { o: null };
       if (!o || !o.ok) return erreur(401, "Session invalide.");
-      return reponseJson(200, { ok: true }, { "set-cookie": cookie(env, jeton, (+env.SESSION_JOURS || 14) * 86400) });
+      const duree = (+env.SESSION_JOURS || 14) * 86400, rep = reponseJson(200, { ok: true }, { "set-cookie": cookie(env, jeton, duree) });
+      rep.headers.append("set-cookie", cookieSso(jeton, duree)); return rep;
+    }
+    // Reconnaissance silencieuse depuis un autre site (aucun clic) : la page demande un code avec sa preuve (PKCE) ; il n'est rendu que si
+    // la personne est connectée ET a déjà autorisé l'origine (en-tête Origin, non falsifiable par une page). Sinon la page passe par l'écran d'autorisation.
+    if (p === "/_app/silencieux") {
+      const origine = req.headers.get("Origin") || "";
+      const cors = origine ? { "access-control-allow-origin": origine, "access-control-allow-credentials": "true", vary: "Origin" } : {};
+      if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cors, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "content-type", "access-control-max-age": "600" } });
+      if (req.method !== "POST" || !origine) return reponseJson(405, { ok: false }, cors);
+      const jeton = lireCookie(req, COOKIE_SSO); if (!jeton) return reponseJson(200, { ok: false, raison: "non_connecte" }, cors);
+      const corps = await req.json().catch(() => ({}));
+      const { o } = await auth(env, "/auth/app/code", { origine, challenge: corps.challenge, scopes: corps.scopes, nom: "", consentir: false, token: jeton });
+      return reponseJson(200, o && o.code ? { ok: true, code: o.code } : { ok: false, raison: o && o.consentement ? "autorisation" : "non_connecte" }, cors);
     }
     const cle0 = (p === "/" ? "index.html" : p.replace(/^\/(ScoutHub\/)?/, ""));   // « /ScoutHub/common.js » (appelé par les applications) = « common.js »
     if (lecture && PUBLICS.has(cle0)) return fichier(cle0, false, req);
@@ -190,12 +206,14 @@ export default {
       if (req.headers.get("Origin") !== env.SELF_ORIGIN) return erreur(403, "Origine refusée.");
       const corps = await req.json().catch(() => ({}));
       const { status, o } = await auth(env, "/auth/app/code", { origine: corps.origine, challenge: corps.challenge, scopes: corps.scopes, nom: corps.nom, consentir: !!corps.consentir, token: s.jeton });
-      return reponseJson(status, o && o.ok ? { ...o, email: s.user.email } : o);
+      const rep = reponseJson(status, o && o.ok ? { ...o, email: s.user.email } : o);
+      if (o && o.ok) rep.headers.append("set-cookie", cookieSso(s.jeton, (+env.SESSION_JOURS || 14) * 86400));   // les personnes déjà connectées l'obtiennent à leur première autorisation
+      return rep;
     }
     if (p === "/_deconnexion" && req.method === "POST") {
       if (req.headers.get("Origin") !== env.SELF_ORIGIN) return erreur(403, "Origine refusée.");
       await auth(env, "/auth/logout", { token: s.jeton }); memo.delete(s.jeton);
-      return new Response(null, { status: 303, headers: { location: "/index.html", "set-cookie": cookie(env, "", 0), "cache-control": "no-store" } });
+      { const r = new Response(null, { status: 303, headers: { location: "/index.html", "set-cookie": cookie(env, "", 0), "cache-control": "no-store" } }); r.headers.append("set-cookie", cookieSso("", 0)); return r; }
     }
 
     // Connexion unifiée : /sortie/<application>?vers=<adresse> → code à usage unique, puis redirection vers l'application.
