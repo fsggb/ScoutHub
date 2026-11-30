@@ -184,6 +184,14 @@ export default {
       return erreur(401, "Connexion requise.");
     }
 
+    // Page d'autorisation de la connexion unifiée : la personne est reconnue par le COOKIE de session de l'intranet (le gestionnaire de connexion),
+    // sans dépendre du stockage local du navigateur ; le Worker transmet la demande au service d'identité avec sa session.
+    if (p === "/_app/code" && req.method === "POST") {
+      if (req.headers.get("Origin") !== env.SELF_ORIGIN) return erreur(403, "Origine refusée.");
+      const corps = await req.json().catch(() => ({}));
+      const { status, o } = await auth(env, "/auth/app/code", { origine: corps.origine, challenge: corps.challenge, scopes: corps.scopes, nom: corps.nom, consentir: !!corps.consentir, token: s.jeton });
+      return reponseJson(status, o && o.ok ? { ...o, email: s.user.email } : o);
+    }
     if (p === "/_deconnexion" && req.method === "POST") {
       if (req.headers.get("Origin") !== env.SELF_ORIGIN) return erreur(403, "Origine refusée.");
       await auth(env, "/auth/logout", { token: s.jeton }); memo.delete(s.jeton);

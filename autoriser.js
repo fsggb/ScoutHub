@@ -17,7 +17,8 @@
   else { origine = p.get("origine") || "null"; if (!/^https?:\/\//.test(origine)) origine = "null"; }   // page ouverte depuis un fichier : origine « null »
   const erreur = m => { zone.textContent = ""; zone.append(el("div", { className: "aut-carte" }, el("h1", { textContent: "Connexion impossible" }), el("p", { textContent: m }))); };
   if (!origine || !/^[A-Za-z0-9_-]{43}$/.test(challenge)) return erreur("La demande est incomplète : l'application doit fournir son adresse de retour et sa preuve de connexion.");
-  const user = await Hub.requireUser(); if (!user) return;   // pas connecté : l'intranet renvoie vers la connexion puis revient ici
+  // Pas connecté : l'intranet a déjà renvoyé vers la connexion (puis revient ici). La personne est reconnue par le cookie de session de l'intranet, pas par le stockage local.
+  let user = { email: "" };
   const LIB = { profil: "Vous identifier : nom, adresse e-mail, photo, profil dans la fédération (adhérent, chef d'unité…), groupe et unité", drive: "Google Drive : tous vos fichiers", "drive.file": "Google Drive : les fichiers créés ou ouverts avec cette application", "drive.readonly": "Google Drive : lecture de tous vos fichiers", sheets: "Google Sheets : lire et modifier vos feuilles", docs: "Google Docs : lire et modifier vos documents", calendar: "Google Agenda : lire et modifier vos agendas", "calendar.readonly": "Google Agenda : lecture", "gmail.send": "Gmail : envoyer des messages", "gmail.readonly": "Gmail : lire vos messages", gmail: "Gmail : lire et gérer vos messages", contacts: "Google Contacts" };
   const terminer = code => {
     if (mode === "popup") {
@@ -27,7 +28,10 @@
     }
     const u = new URL(retour); u.searchParams.set("scouthub_code", code); if (state) u.searchParams.set("scouthub_state", state); location.replace(u.href);
   };
-  const demander = async consentir => Hub.call("appCode", { origine, challenge, scopes: scopes.join(" "), nom, consentir });
+  const demander = async consentir => {
+    const r = await fetch("/_app/code", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ origine, challenge, scopes: scopes.join(" "), nom, consentir }), credentials: "same-origin", cache: "no-store" });
+    const o = await r.json().catch(() => ({})); if (!o.ok) throw new Error(o.error && o.error.message || "Erreur."); if (o.email) user = { email: o.email }; return o;
+  };
   try {
     const o = await demander(false);
     if (o.code) return terminer(o.code);   // déjà autorisée : retour immédiat, sans rien afficher
