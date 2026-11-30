@@ -28,9 +28,10 @@
   const aller = n => { ctxObj.chemin = ctxObj.chemin.slice(0, n); afficher(); ctxObj.fil(); };
   ctxObj.fil = () => { const c = ctxObj.chemin, it = [...baseFil(), { label: nom || "Rubrique", ...(c.length ? { onClick: () => aller(0) } : {}) }]; c.forEach((x, i) => it.push({ label: x, ...(i < c.length - 1 ? { onClick: () => aller(i + 1) } : {}) })); Hub.renderFil(it); };
   ctxObj.filDoc = (titre, retour) => { const c = ctxObj.chemin, it = [...baseFil(), { label: nom || "Rubrique", onClick: () => { retour(); aller(0); } }]; c.forEach((x, i) => it.push({ label: x, onClick: () => { retour(); aller(i + 1); } })); it.push({ label: titre }); Hub.renderFil(it); };
+  { const d0 = (new URLSearchParams(location.search).get("d") || "").split("|").filter(Boolean); if (d0.length) ctxObj.chemin = d0; }   // retour depuis un document : on rouvre le bon dossier
   const ctx = () => ctxObj;
   const MOIS = t => { const m = String(t).match(/^\s*(\d+)/); return m ? +m[1] : 99; };
-  const ORDRE_MOIS = n => (n >= 9 ? n - 9 : n + 3);   // l'année scoute commence en septembre
+  const ORDRE_MOIS = n => n;   // « 1 - Septembre » … « 10 - Juin » : le numéro donne déjà l'ordre de l'année scoute (tri numérique, pas alphabétique)
   const grouper = (rs, cle) => { const m = new Map(); rs.forEach(r => { const k = cle(r) || "Autres"; if (!m.has(k)) m.set(k, []); m.get(k).push(r); }); return m; };
   const remarques = r => r.remarques ? el("details", { className: "rb-det" }, el("summary", { textContent: "Détails" }), el("p", { textContent: r.remarques })) : document.createTextNode("");
 
@@ -40,7 +41,7 @@
     "Administratif": { filtres: [["menu", "Tous les thèmes"], ["categorie", "Toutes les catégories"]], dessiner: rs => Explorateur.rendre(rs.map(r => ({ brut: r, titre: r.titre, chemin: [r.menu, r.categorie].filter(Boolean), lien: r.lien, desc: r.remarques, mini: surIntranet && r.mini ? "/miniature/" + r.mini : "" })), ctx()) },
     "Revues": { filtres: [["nom", "Toutes les revues"]], dessiner: rs => Explorateur.rendre([...rs].sort((a, b) => (parseInt(b.numero, 10) || 0) - (parseInt(a.numero, 10) || 0)).map(r => ({ brut: r, titre: r.nom + (r.numero ? " n° " + r.numero : ""), chemin: [r.nom].filter(Boolean), fichier: r.fichier, mini: surIntranet && r.mini ? "/miniature/" + r.mini : "" })), ctx()) },
     "Tutos": { filtres: [["type", "Tous les types"]], dessiner: rs => Explorateur.rendre(rs.map(r => ({ brut: r, titre: r.nom, chemin: [r.type].filter(Boolean), video: r.video, lien: r.lien, desc: r.description, miniature: surIntranet && /^appsheet\//i.test(r.miniature || "") ? "/img/" + encChemin(r.miniature) : "" })), ctx()) },
-    "Formulaires": { filtres: [["categorie", "Toutes les catégories"]], dessiner: rs => Explorateur.rendre(rs.map(r => ({ brut: r, titre: r.titre, chemin: [r.categorie].filter(Boolean), lien: r.lien, desc: r.description })), ctxObj) },
+    "Formulaires": { filtres: [], dessiner: rs => Explorateur.rendre(rs.map(r => ({ brut: r, titre: r.titre, chemin: [], lien: r.lien, desc: r.remarques, mini: r.mini })), ctxObj) },
     "Agenda Fédé": { filtres: [["type", "Tous les types"], ["personne", "Toutes les personnes"]], dessiner: rs => {
       const z = el("div"); const mois = [...grouper(rs, r => r.mois).entries()].sort((a, b) => ORDRE_MOIS(MOIS(a[0])) - ORDRE_MOIS(MOIS(b[0])));
       for (const [m, items] of mois) z.append(el("section", { className: "rb-groupe" }, el("h2", { textContent: m }), el("div", { className: "rb-liste" }, ...items.map(r => el("div", { className: "rb-ligne" }, el("div", { className: "rb-t" }, el("b", { textContent: r.tache }), el("small", { textContent: r.description })), el("span", {}, el("span", { className: "rb-puce", textContent: r.type || "" }), el("span", { className: "rb-puce", textContent: r.personne || "" }), el("span", { textContent: /^(true|vrai|oui|x|1)$/i.test(r.faite) ? "✓ faite" : "○ à faire" })))))));
@@ -69,6 +70,7 @@
     const z = $("rb-contenu"); z.textContent = ""; z.append(rs.length || nom === "Lieux de camp" ? def.dessiner(rs) : el("p", { className: "rb-refus", textContent: "Aucun résultat." }));
   }
   $("rb-q").oninput = afficher;
+  { const q0 = new URLSearchParams(location.search).get("q"); if (q0) $("rb-q").value = q0.slice(0, 80); }   // lien direct depuis ChatGDB : recherche pré-remplie
   try {
     const rep = await reponse; if (rep.e) throw rep.e; const o = rep.o;
     lignes = o.lignes; colonnesApi = o.colonnes || []; filtres(); afficher(); if (nom !== "Agenda Fédé" && nom !== "Lieux de camp") { Explorateur.barreMode(afficher, ctxObj); ctxObj.fil(); }

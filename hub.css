@@ -486,3 +486,16 @@ body:has(.rail.etendu) .ex-page{left:240px}@media (max-width:879px){.ex-page{top
 .ex-dossiers-l .ex-mini{width:40px!important;height:34px!important;font-size:26px!important;background:transparent!important}
 .ex-dossiers-l .ex-texte{display:flex!important;flex-direction:row!important;align-items:baseline;gap:10px;flex:1;min-width:0}.ex-dossiers-l .ex-texte small{display:inline!important}
 @media(max-width:820px){.ex-grille:not(.ex-dossiers){grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}}
+
+/* Menu des applications : tuile « Outils » (icône de clé) ; sur téléphone le panneau tient dans l'écran */
+.pop-ico{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#000761;color:#fff}
+@media(max-width:820px){.tb-pop.pop-apps{left:8px!important;right:8px!important;width:auto!important}}
+
+/* ===== Téléphone : tout est réduit (environ ×0,75) pour voir plus sans faire défiler ===== */
+@media (max-width:820px){
+  main{zoom:.78}
+  .rg-table{font-size:13px}.rg-table th,.rg-table td{padding:6px 8px!important}
+  /* tableau des inscriptions : les 4 premières colonnes suffisent (le reste est dans la fiche) → plus de défilement en largeur */
+  .rg-table th:nth-child(n+5),.rg-table td:nth-child(n+5){display:none}
+  .rg-table-wrap{overflow-x:hidden}
+}

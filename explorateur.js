@@ -31,6 +31,8 @@
 
   // ---------- visionneuse : le document s'ouvre dans l'interface, en conservant l'en-tête, le fil d'Ariane et les panneaux ----------
   function ouvrir(url, titre, ctx) {
+    // Le document s'ouvre dans une vraie page du portail (adresse propre, fil d'Ariane, partageable) : document.html
+    if (ctx && ctx.rubrique && urlIntegree(url)) { location.assign("document.html?r=" + encodeURIComponent(ctx.rubrique) + ((ctx.chemin || []).length ? "&d=" + encodeURIComponent(ctx.chemin.join("|")) : "") + "&t=" + encodeURIComponent(titre || "Document") + "&u=" + encodeURIComponent(url)); return; }
     const src = urlIntegree(url);
     if (!src) { window.open(url, "_blank", "noopener"); return; }
     const main = document.getElementById("main"); if (!main) { window.open(url, "_blank", "noopener"); return; }

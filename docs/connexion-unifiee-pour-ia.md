@@ -20,6 +20,14 @@ Qu'une personne déjà connectée à l'intranet de la fédération soit reconnue
    - Rôles (du plus faible au plus fort) : `adherent`, `parent`, `chef_unite`, `chef_groupe`, `equipe_nationale`, `admin`.
 3. Ne rien faire d'autre : pas de formulaire de connexion, pas de gestion de mot de passe, pas de lecture de cookies.
 
+## Si l'outil a besoin de Google (Drive, Agenda, Sheets, Gmail…)
+Ne demander que le droit le plus étroit, au moment où la personne déclenche l'action (clic) :
+```js
+const jeton = await ScoutHubSSO.google(["drive.file"]);          // ou ["sheets"], ["calendar"], ["gmail.send"]… (liste : ScoutHubSSO.SCOPES)
+const r = await ScoutHubSSO.fetchGoogle("https://www.googleapis.com/drive/v3/files?pageSize=10", { scopes: ["drive.readonly"] });
+```
+Seules les adresses `@fsggb.fr` peuvent autoriser ces droits. L'origine du site de l'outil doit être ajoutée dans la console Google (« Origines JavaScript autorisées » du client OAuth de la fédération) : le demander à l'administrateur.
+
 ## Si l'outil est un Google Apps Script
 1. Copier `backend/SSO.gs` (dépôt ScoutHub) dans le projet.
 2. Au début de `doGet(e)` : `var u = ssoUtilisateur_(e, 'IDENTIFIANT');` ; si `u` est nul, renvoyer vers `https://intranet.fsggb.workers.dev/sortie/IDENTIFIANT` (voir l'exemple dans `connexion-unifiee.md`) ; sinon utiliser `u.email`, `u.role`, `u.fsggb`.
