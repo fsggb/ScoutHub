@@ -77,7 +77,6 @@
   <script>(() => { const d = document.getElementById("auth-autre"); if (d && !window.SCOUTHUB_GOOGLE_CLIENT_ID) d.open = true; })();</script>
   <script src="common.js"></script>
   <script src="/ChatGDB/panneau.js" data-contexte="accueil"></script>
-  <script>(() => { const a = document.getElementById("invite-lien"); if (a && window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET) a.href = "https://fsggb.github.io/ScoutHub/outils.html"; })();</script>
   <script src="app.js"></script>
   <script src="scouthub-client.js" data-app="ScoutHub"></script>
   <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>

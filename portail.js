@@ -114,7 +114,7 @@
     // Interroge le serveur ; appelle onChange(modèle) si la mise en page diffère de celle affichée.
     async refresh(onChange) {
       try {
-        const connecte = P.connected();
+        const connecte = P.connected() || (!!window.SCOUTHUB_AUTH_API && location.hostname === window.SCOUTHUB_INTRANET);   // invité sur l'intranet : le serveur ne renvoie que les outils publics
         // Les trois lectures partent EN MÊME TEMPS (la mise en page, les outils visibles, les outils ajoutés).
         const pOutils = connecte ? Hub.call("outils").catch(() => null) : null, pEntrees = connecte ? Hub.call("entrees", { section: "outils" }).catch(() => null) : null;
         const o = await Hub.call("portailLire"); P.isAdmin = !!o.admin && !Hub.simule();   // en simulation : jamais les droits de l'administrateur
