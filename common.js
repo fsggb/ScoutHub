@@ -313,7 +313,7 @@
       const lien = (txt, href, icone) => { const a = el("a", { className: "pop-item", href }); a.innerHTML = icone; a.append(el("span", { textContent: txt })); return a; };
       const bouton = (txt, fn, icone, cls) => { const b = el("button", { type: "button", className: "pop-item " + (cls || "") }); b.innerHTML = icone; b.append(el("span", { textContent: txt })); b.onclick = () => { Hub._fermerPop(); fn(); }; return b; };
       p.append(lien("Mon compte et réglages", "compte.html", Hub.ICONS.compte),
-        bouton("Changer de compte", () => Hub.logout(), Hub.ICONS.compte, ""), bouton("Se déconnecter", () => Hub.logout(), Hub.ICONS.deconnexion, "pop-danger"));
+        bouton("Changer de compte", () => Hub.logout(), '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-4 4"/><path d="M3 7h18"/><path d="M7 21l-4-4 4-4"/><path d="M21 17H3"/></svg>', ""), bouton("Se déconnecter", () => Hub.logout(), Hub.ICONS.deconnexion, "pop-danger"));
     },
     // Liste des outils pour le menu des 9 points : le modèle du portail s'il est chargé, sinon la copie gardée, sinon le serveur (le menu ne
     // dépend donc plus d'une visite préalable de la page Outils).
@@ -560,3 +560,8 @@
   })();
   addEventListener("keydown", e => { if (!(e.ctrlKey || e.metaKey) || e.target.closest("input,textarea,select,[contenteditable]")) return; const k = e.key.toLowerCase(); if (k === "z" && !e.shiftKey) { e.preventDefault(); Hub.annuler(); } else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); Hub.refaire(); } });
 })();
+
+// Lien d'évitement « Aller au contenu » (clavier, lecteurs d'écran) : visible seulement au focus.
+(() => { const poser = () => { const m = document.querySelector("main"); if (!m || document.querySelector(".skip-lien")) return; if (!m.id) m.id = "contenu"; m.tabIndex = -1;
+  const a = Object.assign(document.createElement("a"), { className: "skip-lien", href: "#" + m.id, textContent: "Aller au contenu" }); document.body.prepend(a); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", poser); else poser(); })();
