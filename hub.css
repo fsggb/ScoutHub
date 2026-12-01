@@ -509,3 +509,11 @@ body:has(.rail.etendu) .ex-page{left:240px}@media (max-width:879px){.ex-page{top
 
 /* Mon compte : sites autorisés */
 .aa-liste{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}.aa-liste li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid #e7e4dc;border-radius:12px;background:#fff}.aa-liste li>div{display:flex;flex-direction:column;min-width:0}.aa-liste small{overflow-wrap:anywhere}
+
+/* Revue de design : lisibilité de l'avatar, cibles tactiles, onglets du bas, filtre de l'administration */
+.tb-avatar .av-ini{color:#000761}
+@media (pointer:coarse){.app-hide{width:36px;height:36px}.fil-btn{width:36px;height:36px}.rail-item{min-height:44px}}
+.bottom-tab{font-family:inherit}
+@media (max-width:640px){.bottom-tab{font-size:11px;padding:8px 2px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+#dr-filtre{width:min(100%,360px)}
+.app-tile p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}

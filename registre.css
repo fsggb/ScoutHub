@@ -49,8 +49,8 @@
 .rg-table td{padding:8px 12px;font-size:14px}.rg-table td.rg-nom{font-weight:700;color:#000761}
 .rg-table tbody tr.sel{background:#dcdcf0}.rg-table tbody tr.sel td.rg-nom{color:#000761}
 /* Marges : le registre prend toute la largeur disponible */
-.shell.rg-shell{width:100%;max-width:none;margin:0;padding:10px 8px 14px}
-@media (min-width:880px){body:has(.rail) main.rg-shell{padding-left:66px}body:has(.rail.etendu) main.rg-shell{padding-left:248px}}
+.shell.rg-shell{width:100%;max-width:none;margin:0;padding:10px 16px 14px}
+@media (min-width:880px){body:has(.rail) main.rg-shell{padding-left:78px}body:has(.rail.etendu) main.rg-shell{padding-left:248px}}
 .rg-corps.sans-panneau{grid-template-columns:minmax(0,1fr)}
 /* Fiche : elle remplace la liste et le panneau (retour par « ← Liste ») ; élégante, prête à imprimer */
 .rg-corps.avec-detail{grid-template-columns:minmax(0,1fr)}
