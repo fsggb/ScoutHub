@@ -562,6 +562,6 @@
 })();
 
 // Lien d'évitement « Aller au contenu » (clavier, lecteurs d'écran) : visible seulement au focus.
-(() => { const poser = () => { const m = document.querySelector("main"); if (!m || document.querySelector(".skip-lien")) return; if (!m.id) m.id = "contenu"; m.tabIndex = -1;
+(() => { const poser = () => { const m = document.querySelector("main"); if (!m || document.querySelector(".skip-lien") || !document.querySelector("link[href*=\"hub.css\"]")) return;   // seulement dans les pages du portail (feuille hub.css chargée) : les applications qui réutilisent common.js n'ont pas ce style if (!m.id) m.id = "contenu"; m.tabIndex = -1;
   const a = Object.assign(document.createElement("a"), { className: "skip-lien", href: "#" + m.id, textContent: "Aller au contenu" }); document.body.prepend(a); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", poser); else poser(); })();
