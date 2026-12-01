@@ -75,7 +75,7 @@
 .rg-champs dt,.rg-champs dd{grid-column:auto}
 .rg-champs{display:block;columns:2 240px;column-gap:28px}.rg-champs dt{break-after:avoid}.rg-champs dd{break-inside:avoid;margin-bottom:8px}
 .rg-pied-impr{display:none;margin-top:24px;color:#6a6c79;font-size:12px;text-align:center}
-@media screen and (max-width:880px){.rg-carte{margin:10px 6px;padding:16px}.rg-detail:not([hidden]){position:fixed;inset:56px 0 0 0;z-index:40;border-radius:0;height:auto}}
+@media screen and (max-width:880px){.rg-carte{margin:10px 0;padding:16px}.rg-detail:not([hidden]){position:fixed;inset:56px 0 0 0;z-index:40;border-radius:0;height:auto}}
 @media print{
   .topbar,.fil,.rail,.bottom-tabs,#sim-bandeau,.rg-titre,.rg-lateral,.rg-poignee,.rg-liste,.rg-detail-tete,.rg-docs{display:none!important}
   body,main,.rg-shell{padding:0!important;margin:0!important;background:#fff!important}.rg-corps{display:block!important;height:auto!important}

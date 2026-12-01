@@ -517,3 +517,18 @@ body:has(.rail.etendu) .ex-page{left:240px}@media (max-width:879px){.ex-page{top
 @media (max-width:640px){.bottom-tab{font-size:11px;padding:8px 2px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 #dr-filtre{width:min(100%,360px)}
 .app-tile p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Revue de design (2e lot) */
+.skip-lien{position:fixed;left:8px;top:-60px;z-index:2147483001;background:var(--navy);color:#fff;padding:10px 16px;border-radius:8px;font:600 14px/1 system-ui,sans-serif;text-decoration:none;transition:top .12s}.skip-lien:focus{top:8px;outline:3px solid var(--gold)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.app-tile:hover,.rb-revue:hover{transform:none!important}}
+/* titres : même poids et même hauteur partout */
+main h1,.shell>h1,.shell>.home-head h1,.shell>.rg-titre h1{font-weight:700;color:var(--navy)}
+.rb-titre{margin-top:0}
+/* administration : titres de panneaux plus compacts */
+body:has(#dr-filtre) .home-head{margin-top:12px;margin-bottom:8px}body:has(#dr-filtre) .home-head h2{margin:0 0 4px}
+/* Mon compte : l'adresse n'apparaît qu'une fois ; Partage : bouton et liste à leur taille */
+.c-identite ~ dl div:has(>dd#c-email),div:has(>dd#c-email){display:none}
+.ass-form button{width:auto;min-width:160px}.ass-form select{background:#fff}
+/* onglets : sur une seule ligne, défilables si trop longs */
+.atabs,.tabs{overflow-x:auto;flex-wrap:nowrap;white-space:nowrap;scrollbar-width:none}.atabs::-webkit-scrollbar{display:none}.atabs [role=tab]{flex:none}
+@media (max-width:640px){.muted,small.muted{font-size:13px}.stat{min-width:0;flex:1 1 40%;padding:10px 12px}.stat b{font-size:22px}.atabs [role=tab]{padding:10px 12px}}
