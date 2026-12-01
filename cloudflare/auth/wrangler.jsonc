@@ -29,6 +29,6 @@
     "DONNEES_ADMINS": "jb.combet@fsggb.fr,president@fsggb.fr,service-informatique@fsggb.fr",
     "SESSION_JOURS": "14",
     "CODE_QUOTA_JOUR": "90",
-    "SITE_RETOUR": "https://fsggb.github.io/ScoutHub/"
+    "SITE_RETOUR": "https://intranet.fsggb.workers.dev/"
   }
 }

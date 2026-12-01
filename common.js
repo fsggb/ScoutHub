@@ -208,7 +208,7 @@
       // Hub.onSearch, posé par la page elle-même (ex. outils.js), reçoit chaque frappe pour filtrer sur place ;
       // sans ça (page sans recherche locale), Entrée envoie vers Outils avec la recherche pré-remplie.
       const wrap = document.createElement("span"); wrap.className = "tb-search-wrap"; wrap.innerHTML = Hub.ICONS.recherche;
-      const champ = Object.assign(document.createElement("input"), { type: "search", className: "tb-search", placeholder: "Rechercher " + (titre || "une application"), autocomplete: "off" });
+      const champ = Object.assign(document.createElement("input"), { type: "search", className: "tb-search", placeholder: matchMedia("(max-width: 640px)").matches ? "Rechercher" : "Rechercher " + (titre || "une application"), autocomplete: "off" });
       wrap.append(champ);
       champ.addEventListener("input", () => { if (Hub.onSearch) Hub.onSearch(champ.value); });
       champ.addEventListener("change", () => {

@@ -354,7 +354,7 @@ async function envoyerCode(env, email, code) {
     "Votre code de connexion ScoutHub : " + code + "\n\nIl est valable 10 minutes et ne sert qu'une fois.\nSi vous n'êtes pas à l'origine de cette demande, ignorez simplement ce message.");
 }
 async function envoyerLienMagique(env, email, token) {
-  const lien = (env.SITE_RETOUR || "https://fsggb.github.io/ScoutHub/") + "?lien=" + encodeURIComponent(token);
+  const lien = (env.SITE_RETOUR || "https://intranet.fsggb.workers.dev/") + "?lien=" + encodeURIComponent(token);
   await envoyerMail(env, email, "Votre lien de connexion ScoutHub",
     "Cliquez sur ce lien pour vous connecter à ScoutHub (valable 15 minutes, usage unique) :\n" + lien + "\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez simplement ce message.");
 }
@@ -575,10 +575,12 @@ export async function authRoute(req, env, url, json, erreur) {
       // « All » = tout membre de la fédération connecté (@fsggb.fr) ; « Equipe nationale » = ce rôle et au-dessus ;
       // autre valeur (une ou plusieurs, séparées par des virgules) = nom d'un groupe ou d'une unité (le chef ou le membre de cette portée).
       const r = await req.json().catch(() => ({}));
-      const reel = await sessionEmail(env, r.token);
+      // Visiteur sans compte (aucune session) : même site, même page ; il ne reçoit que les outils marqués « Public ».
+      const invite = !r.token && !r.comme;
+      const reel = invite ? "" : await sessionEmail(env, r.token);
       if (r.comme && !adminDonnees(env, reel)) throw new Erreur("Simulation réservée à l'administrateur.", 403);
       const email = r.comme ? cleanEmail(r.comme) : reel;
-      let u = await effectif(env, email);
+      let u = invite ? { email: "", role: "adherent", fsggb: 0 } : await effectif(env, email);
       if (!u && r.comme) { const h = await env.DB.prepare("SELECT role, groupe_id, unite_id FROM habilitations WHERE email = ?1 AND (expire IS NULL OR expire > " + Date.now() + ")").bind(email).first(); if (h) u = { email, role: h.role, groupe_id: h.groupe_id, unite_id: h.unite_id, fsggb: 1 }; }
       if (!u) throw new Erreur("Adresse inconnue.", 404);
       const role = normRole(u.role), membre = u.fsggb === undefined ? true : !!u.fsggb, admin = role === "admin";
@@ -589,7 +591,7 @@ export async function authRoute(req, env, url, json, erreur) {
         if (admin) return true;
         const vals = String(v || "").split(/[,;]/).map(x => x.trim()).filter(Boolean);
         if (!vals.length) return false;   // visibilité vide : jamais montré par défaut
-        return vals.some(x => { const k = slug(x); return k === "public" ? true : k === "all" ? true : k === "equipe-nationale" ? ROLES.indexOf(role) >= ROLES.indexOf("equipe_nationale") && membre : k === "chefs" ? ROLES.indexOf(role) >= ROLES.indexOf("chef_unite") && membre : k === "chefs-de-groupe" ? ROLES.indexOf(role) >= ROLES.indexOf("chef_groupe") && membre : k === "admin" ? false : miens.has(k); });
+        return vals.some(x => { const k = slug(x); return k === "public" ? true : invite ? false : k === "all" ? true : k === "equipe-nationale" ? ROLES.indexOf(role) >= ROLES.indexOf("equipe_nationale") && membre : k === "chefs" ? ROLES.indexOf(role) >= ROLES.indexOf("chef_unite") && membre : k === "chefs-de-groupe" ? ROLES.indexOf(role) >= ROLES.indexOf("chef_groupe") && membre : k === "admin" ? false : miens.has(k); });
       };
       // La feuille « Outils » pilote la grille : A nom, B description, C image, D lien, E visibilité, F section, G ordre, H masqué,
       // I clé, J options (featured, crop). La feuille « Sections » donne l'ordre et la rangée des sections.
