@@ -44,6 +44,7 @@ const gestionnaire = {
     if (req.method === "GET" && (url.pathname.startsWith("/ign/") || url.pathname.startsWith("/scan25/"))) return tuileIgn(req, env, ctx, url);
     const json = (status, o) => new Response(JSON.stringify(o), { status, headers: { ...entetes, "content-type": "application/json", "cache-control": "no-store" } });
     const erreur = (status, message) => json(status, { type: "error", error: { message } });
+    if (req.method === "GET" && url.pathname === "/") return json(200, { ok: true, service: "scouthub" });
     if (req.method !== "POST") return erreur(405, "Méthode refusée.");
     if (!String(env.ORIGINES || "").split(",").map(s => s.trim()).includes(origine)) return erreur(403, "Origine refusée.");
     // Identité et sessions (rupture avec Apps Script) : jeton de session propre au Worker, pas celui signé par Code.gs.
