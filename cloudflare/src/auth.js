@@ -354,7 +354,7 @@ async function envoyerCode(env, email, code) {
     "Votre code de connexion ScoutHub : " + code + "\n\nIl est valable 10 minutes et ne sert qu'une fois.\nSi vous n'êtes pas à l'origine de cette demande, ignorez simplement ce message.");
 }
 async function envoyerLienMagique(env, email, token) {
-  const lien = (env.SITE_RETOUR || "https://fsggb.github.io/ScoutHub/") + "?lien=" + encodeURIComponent(token);
+  const lien = (env.SITE_RETOUR || "https://intranet.fsggb.workers.dev/") + "?lien=" + encodeURIComponent(token);
   await envoyerMail(env, email, "Votre lien de connexion ScoutHub",
     "Cliquez sur ce lien pour vous connecter à ScoutHub (valable 15 minutes, usage unique) :\n" + lien + "\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez simplement ce message.");
 }

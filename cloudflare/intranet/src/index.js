@@ -13,7 +13,9 @@ import FICHIERS from "./files.json";
 import { jetonGoogle } from "../../src/auth.js";
 
 // Outils servis par un Worker dédié : préfixe d'adresse → nom de la liaison de service (wrangler.jsonc).
-const OUTILS = { ChatGDB: "CHATGDB" };
+// Outils servis par leur propre Worker (liaison de service). Tant que la liaison n'existe pas (Worker pas encore créé), l'ancien chemin (relais) reste utilisé.
+const OUTILS = { ChatGDB: "CHATGDB", ScoutMap: "SCOUTMAP", CathIA: "CATHIA", ScoutDraft: "SCOUTDRAFT", ScoutCAD: "SCOUTCAD", DivinumOfficium: "DIVINUM" };
+const SANS_VIGNETTE = new Set(["ChatGDB", "ScoutMap"]);
 const VERSION = "1.0.0", COOKIE = "sh_session", PROD = "https://fsggb.github.io/ScoutHub/";
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg" };
 const SECURITE = { "x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin", "x-frame-options": "SAMEORIGIN", "strict-transport-security": "max-age=31536000", "content-security-policy": "object-src 'none'; base-uri 'self'; frame-ancestors 'self'" };
@@ -38,6 +40,19 @@ async function auth(env, chemin, corps) {
   const r = await env.AUTH.fetch("https://auth.interne" + chemin, { method: "POST", headers: { "content-type": "application/json", Origin: env.SELF_ORIGIN }, body: JSON.stringify(corps) });
   let o; try { o = await r.json(); } catch { o = { type: "error", error: { message: "Réponse invalide du serveur d'identité." } }; }
   return { status: r.status, o };
+}
+
+// Applications « Public » de la feuille Outils (dossiers relatifs, ex. Word/) : ouvertes aux visiteurs sans compte. Liste demandée au service d'identité
+// SANS session (il ne renvoie alors que les outils publics), mémorisée 60 s.
+let publiques = { t: 0, dossiers: new Set() };
+async function dossiersPublics(env) {
+  if (Date.now() - publiques.t < 60000) return publiques.dossiers;
+  try {
+    const { o } = await auth(env, "/auth/outils", {});
+    const d = new Set(); for (const t of (o && o.outils) || []) { const m = /^\/?([A-Za-z0-9_-]+)\//.exec(String(t.lien || "")); if (m) d.add(m[1]); }
+    publiques = { t: Date.now(), dossiers: d };
+  } catch { publiques.t = Date.now() - 50000; }
+  return publiques.dossiers;
 }
 
 // Session : jeton du cookie → utilisateur, mémorisé 20 s dans l'isolat pour ne pas interroger la base à chaque fichier.
@@ -195,7 +210,7 @@ export default {
     // ----- contrôle de session : rien d'autre ne part sans elle -----
     const s = await session(req, env);
     // ScoutMap est ouvert à tous, visiteurs sans compte compris (temporaire, à la demande de l'administrateur) : l'application est publique sur GitHub Pages, aucun en-tête de session ne lui est transmis.
-    const ouvertATous = lecture && /^\/ScoutMap(\/|$)/.test(p);
+    const ouvertATous = lecture && /^\/ScoutMap(\/|$)/.test(p) || (lecture && !s && (await dossiersPublics(env)).has(p.split("/")[1]));   // + outils « Public » de la feuille
     if (!s && !ouvertATous) {
       if (lecture && /text\/html|\*\/\*/.test(req.headers.get("accept") || "*/*") && !/\.(js|css|png|jpe?g|svg|json|webmanifest)$/.test(p))
         return new Response(null, { status: 302, headers: { location: "/index.html?next=" + encodeURIComponent((p + url.search).replace(/^\//, "")), "cache-control": "no-store", "set-cookie": cookie(env, "", 0) } });
@@ -242,14 +257,15 @@ export default {
     // Réservé aux membres de la fédération. Le Worker de l'outil ne reçoit ni cookie ni en-tête de session.
     const outil = (p.match(/^\/([^\/]+)(\/.*)?$/) || [])[1];
     if (outil && OUTILS[outil] && env[OUTILS[outil]]) {
-      if (s.user.fsggb === false) return erreur(403, "Réservé aux membres de la fédération.");
+      if (s && s.user.fsggb === false) return erreur(403, "Réservé aux membres de la fédération.");   // (sans session : seulement les outils ouverts à tous, voir plus haut)
       if (!lecture) return erreur(405, "Méthode refusée.");
       if (p === "/" + outil) return new Response(null, { status: 301, headers: { location: "/" + outil + "/" + url.search } });
       const reste = p.slice(outil.length + 1) || "/";
       const propre = new Headers(); for (const h of ["accept", "accept-language", "user-agent", "range", "if-none-match"]) { const v = req.headers.get(h); if (v) propre.set(h, v); }
       const r = await env[OUTILS[outil]].fetch(new Request(new URL(reste + url.search, "https://outil.interne"), { method: req.method, headers: propre }));
       const h = new Headers(r.headers); h.delete("set-cookie"); h.set("cache-control", "private, no-cache"); for (const [k, v] of Object.entries(SECURITE)) h.set(k, v);
-      return new Response(r.body, { status: r.status, headers: h });   // outils à Worker propre (ChatGDB) : ils portent déjà l'en-tête du portail, pas de pastille
+      const rep = new Response(r.body, { status: r.status, headers: h });
+      return SANS_VIGNETTE.has(outil) ? rep : avecVignette(rep);   // ChatGDB porte déjà l'en-tête du portail ; ScoutMap : la pastille gênait l'impression
     }
 
     // ----- pages et fichiers -----
@@ -261,7 +277,10 @@ export default {
     // Pas une page de ScoutHub (Word/, Excel/, …) : relayé depuis la production, SANS le cookie ni aucun en-tête de session.
     const propre = new Headers(); for (const h of ["accept", "accept-language", "user-agent", "range"]) { const v = req.headers.get(h); if (v) propre.set(h, v); }
     const appExt = /^(ScoutMap|CathIA|ScoutDraft|ScoutCAD)\//.test(cle);   // applications publiées seules sur GitHub Pages : servies sous le même site
-    const r = await fetch((appExt ? "https://fsggb.github.io/" : PROD) + cle + url.search, { method: req.method, headers: propre, redirect: "follow" });
+    // Suite d'applications (Word, Excel, …) : Worker « applications » (liaison APPLICATIONS) ; sinon, en attendant, relais depuis GitHub Pages.
+    const r = env.APPLICATIONS && !appExt
+      ? await env.APPLICATIONS.fetch(new Request(new URL("/" + cle + url.search, "https://outil.interne"), { method: req.method, headers: propre }))
+      : await fetch((appExt ? "https://fsggb.github.io/" : PROD) + cle + url.search, { method: req.method, headers: propre, redirect: "follow" });
     const h = new Headers(r.headers); h.delete("set-cookie"); h.set("cache-control", "private, no-store"); for (const [k, v] of Object.entries(SECURITE)) h.set(k, v);
     const rep = new Response(r.body, { status: r.status, headers: h });
     return /^ScoutMap\//.test(cle) ? rep : avecVignette(rep);   // ScoutMap : pas de pastille de retour (elle gênait l'interface et s'imprimait avec les cartes)

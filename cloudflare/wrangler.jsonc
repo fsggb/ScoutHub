@@ -53,7 +53,7 @@
     "DONNEES_ADMINS": "jb.combet@fsggb.fr,president@fsggb.fr,service-informatique@fsggb.fr",
     "SESSION_JOURS": "14",
     "CODE_QUOTA_JOUR": "90",
-    "SITE_RETOUR": "https://fsggb.github.io/ScoutHub/"
+    "SITE_RETOUR": "https://intranet.fsggb.workers.dev/"
   }
   // Appels vocaux de ScoutMap : TURN_KEY_ID (identifiant de la clé Cloudflare Realtime TURN) et, en secret du Worker, TURN_KEY_TOKEN
   // (npx wrangler secret put TURN_KEY_TOKEN). Secret propre au Worker (npx wrangler secret put RELAIS_SECRET) : le même que la propriété RELAIS_CLOUDFLARE_SECRET
