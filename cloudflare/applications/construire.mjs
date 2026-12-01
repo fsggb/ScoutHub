@@ -1,7 +1,7 @@
 // Assemble le dossier « build » : pour chaque ligne « release » de apps.txt, la dernière version publiée du dépôt (archive « <nom>-web-*.zip »),
 // décompressée telle quelle dans build/<dossier>/. Équivalent de l'étape « Assembler le site » de l'ancien workflow GitHub Pages.
 // Variable facultative GITHUB_TOKEN : évite la limite de requêtes anonymes de l'API GitHub.
-import { readFileSync, mkdirSync, rmSync, readdirSync, statSync, existsSync, writeFileSync, cpSync } from "node:fs";
+import { readFileSync, mkdirSync, rmSync, readdirSync, statSync, existsSync, writeFileSync, cpSync, openSync, readSync, closeSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -39,6 +39,22 @@ for (const [, dossier, depot, arg] of apps) {
     versions[dossier] = rel.tag_name; console.log(dossier, rel.tag_name);
   } catch (e) { echecs++; console.error("::warning:: " + dossier + " : " + e.message); }
 }
+// Cloudflare refuse les fichiers de plus de 25 Mio : on les découpe en morceaux de 20 Mio (nom.__p0, nom.__p1, …) que index.js
+// réassemble à la volée. Le fichier reconstitué est identique à l'original (aucune modification de l'application).
+const MORCEAU = 20 * 1024 * 1024, parts = {};
+(function parcourir(rel) {
+  for (const nom of readdirSync(join(BUILD, rel))) {
+    const r = rel ? rel + "/" + nom : nom, chemin = join(BUILD, r), st = statSync(chemin);
+    if (st.isDirectory()) { parcourir(r); continue; }
+    if (st.size <= 24 * 1024 * 1024) continue;
+    const fd = openSync(chemin, "r"); let n = 0;
+    for (let off = 0; off < st.size; off += MORCEAU, n++) {
+      const buf = Buffer.alloc(Math.min(MORCEAU, st.size - off)); readSync(fd, buf, 0, buf.length, off); writeFileSync(chemin + ".__p" + n, buf);
+    }
+    closeSync(fd); rmSync(chemin); parts[r] = n; console.log("découpé : " + r + " (" + (st.size / 1048576 | 0) + " Mio en " + n + " morceaux)");
+  }
+})("");
+writeFileSync(join(BUILD, "_parts.json"), JSON.stringify(parts));
 writeFileSync(join(BUILD, "mirrors.json"), JSON.stringify(versions));
 console.log(Object.keys(versions).length + " applications assemblées, " + echecs + " échec(s)");
 if (!Object.keys(versions).length) process.exit(1);   // rien d'assemblé : ne pas publier un site vide
