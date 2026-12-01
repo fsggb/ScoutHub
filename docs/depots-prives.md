@@ -2,24 +2,26 @@
 
 Principe : GitHub = le code seulement. Cloudflare publie (Workers Builds, à chaque fusion sur `main`). Plus rien ne dépend de `fsggb.github.io`.
 
-## Ce qui est prêt dans le code
-| Site | Worker Cloudflare | Dépôt | Dossier racine | Commande de build | Liaison dans l'intranet |
-|---|---|---|---|---|---|
-| Suite *craft (Word, Excel, PowerPoint, PDF…) | `applications` | ScoutHub | `cloudflare/applications` | `node construire.mjs` | `APPLICATIONS` |
-| ScoutMap | `scoutmap` | ScoutMap | `/` | `sh scripts/construire-worker.sh` | `SCOUTMAP` |
-| ChatGDB | `chatgdb` (existe déjà) | ChatGDB | `/` | `sh scripts/construire-worker.sh` | `CHATGDB` (existe) |
-| CathIA, ScoutDraft, ScoutCAD, DivinumOfficium | à préparer sur le même modèle que ScoutMap | leurs dépôts | `/` | (selon le dépôt) | `CATHIA`, `SCOUTDRAFT`, `SCOUTCAD`, `DIVINUM` |
+## État (1er décembre 2026)
+Tout est déployé par Cloudflare Workers Builds ; l'intranet sert chaque outil par une liaison de service (aucun accès à GitHub Pages pour ces outils).
+| Site | Worker | Dépôt / branche | Comment c'est construit | Liaison |
+|---|---|---|---|---|
+| Suite *craft (Word, Excel, PowerPoint, PDF…) | `applications` | ScoutHub, `main`, dossier `cloudflare/applications` | `node construire.mjs` télécharge la dernière version publiée (fichiers > 25 Mio découpés puis réassemblés par `index.js`) | `APPLICATIONS` |
+| ScoutMap | `scoutmap` | ScoutMap, `main` | `sh scripts/construire-worker.sh` | `SCOUTMAP` |
+| CathIA | `cathia` | CathIA, `main` | `sh scripts/construire-worker.sh` | `CATHIA` |
+| DivinumOfficium | `divinum` | DivinumOfficium, branche `cloudflare` | Action GitHub (génération quotidienne) qui pousse le site sur la branche `cloudflare` | `DIVINUM` |
+| ScoutDraft (AutoCAD) | `scoutdraft` | ScoutDraft, branche `cloudflare` | Action GitHub (compilation Rust/WebAssembly) qui pousse le site sur la branche `cloudflare` | à ajouter après le premier déploiement |
+| ScoutCAD (SolidWorks) | `scoutcad` | ScoutCAD, branche `cloudflare` | idem | à ajouter après le premier déploiement |
+| ChatGDB | `chatgdb` | ChatGDB, `main` | `sh scripts/construire-worker.sh` | `CHATGDB` |
 
-L'intranet tolère l'absence d'un Worker : tant que la liaison n'existe pas, il relaie encore depuis GitHub Pages (ancien chemin). On bascule donc outil par outil, sans coupure.
+La branche `cloudflare` est produite par le workflow `cloudflare.yml` / `site.yml` du dépôt (jeton automatique de GitHub, aucun secret) : la compilation lourde reste sur GitHub Actions (cache, 60 min), Cloudflare ne fait que déployer.
 
-## Ordre, pour chaque outil
-1. Cloudflare › Workers & Pages › Create › Import a repository › choisir le dépôt ; nom du Worker, dossier racine et commande de build comme dans le tableau ; commande de déploiement `npx wrangler deploy`.
-2. Attendre le premier déploiement réussi (le Worker existe alors).
-3. Ajouter la liaison dans `cloudflare/intranet/wrangler.jsonc` (`"services"` : `{ "binding": "SCOUTMAP", "service": "scoutmap" }`) et fusionner : l'intranet sert désormais l'outil depuis son Worker.
-4. Vérifier l'outil sur l'intranet (connecté, puis invité s'il est « Public »).
-5. Seulement ensuite, passer le dépôt en privé (Settings › General › Danger zone › Change visibility). GitHub Pages s'arrête : sans effet, plus personne ne l'utilise.
+Les Workers, connexions de dépôts et déclencheurs de build ont été créés par l'API Cloudflare (jeton de la session). Pour en ajouter un : créer un Worker (`PUT /accounts/<id>/workers/scripts/<nom>`), connecter le dépôt (`PUT /builds/repos/connections`), créer le déclencheur (`POST /builds/triggers` : `external_script_id` = « tag » du Worker, `build_token_uuid` d'un déclencheur existant), lancer un build (`POST /builds/triggers/<uuid>/builds`).
 
-Réglage à faire une fois sur le Worker `intranet` (Builds › Build watch paths) : ajouter `cloudflare/applications/*` aux exclusions, comme pour `auth` et `donnees`. Le Worker `applications` ne se reconstruit que si ses fichiers ou `apps.txt` changent ; pour reprendre une nouvelle version d'une application *craft, relancer son build (Builds › Retry) ou fusionner un petit changement dans `apps.txt`.
+## Passer un dépôt en privé
+Quand l'outil s'ouvre correctement sur l'intranet : GitHub › Settings › General › Danger zone › Change visibility › Private. GitHub Pages s'arrête : sans effet, plus rien ne l'utilise. Les workflows `pages.yml` restants (ScoutHub, ChatGDB, ScoutMap) peuvent être supprimés ou laissés en lancement manuel.
+
+Réglage déjà fait : le Worker `intranet` ne se reconstruit pas quand seul `cloudflare/applications/*` change.
 
 ## Autres dépendances à `fsggb.github.io` retirées ou à retirer
 - Lien de connexion par e-mail (`SITE_RETOUR`) : pointe maintenant l'intranet.
