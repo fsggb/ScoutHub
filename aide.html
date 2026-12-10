@@ -16,8 +16,20 @@
     <h1>Aide</h1>
     <p class="muted">Une application ne fait pas ce que vous attendez ? Le service informatique de la fédération peut vous aider.</p>
 
+    <section class="panel aide-chat" aria-labelledby="ac">
+      <div class="aide-tete">
+        <h2 id="ac">Écrire au service informatique</h2>
+        <label class="aide-qui">Interlocuteur <select id="aide-qui"><option value="claude">Claude G.</option></select></label>
+      </div>
+      <p class="muted aide-info">Claude G. est l’assistant du service informatique (une IA) : il répond aux difficultés d’usage et appelle un collègue quand il le faut. Vos messages ne sont lus que par vous et le service informatique.</p>
+      <div id="aide-admin" class="aide-admin" hidden></div>
+      <div id="aide-fil" class="aide-fil" role="log" aria-live="polite"></div>
+      <div id="aide-ecrit" class="aide-ecrit" hidden></div>
+      <form id="aide-form" class="aide-form"><textarea id="aide-texte" rows="1" maxlength="4000" placeholder="Décrivez votre difficulté (quelle application, que s’est-il passé)…" required></textarea><button class="primary" type="submit" id="aide-envoi">Envoyer</button></form>
+    </section>
+
     <section class="panel stack" aria-labelledby="a1">
-      <h2 id="a1">Écrire au service informatique avec ChatGDB</h2>
+      <h2 id="a1">Préparer un message avec ChatGDB</h2>
       <p>ChatGDB vous pose quelques questions simples (quelle application, que s’est-il passé, depuis quand), peut vous demander une capture d’écran, puis rédige le message. <strong>Vous le relisez et vous le validez avant l’envoi</strong> : rien ne part sans votre accord.</p>
       <p><a class="primary fit" id="go" href="ChatGDB/?aide=1">Demander de l’aide à ChatGDB</a></p>
     </section>

@@ -23,6 +23,7 @@ import { direct, Partage } from "./partage.js";
 import { lancerSynchro } from "./synchro.js";
 import { chatgdbConfig } from "./chatgdb-config.js";
 import { chatgdbOutil } from "./chatgdb-outils.js";
+import { messagerie } from "./messagerie.js";
 
 export { Partage };
 
@@ -51,6 +52,7 @@ const gestionnaire = {
     if (url.pathname.startsWith("/auth/")) return authRoute(req, env, url, json, erreur);
     if (url.pathname === "/chatgdb/credits" || url.pathname === "/chatgdb/rapide") return chatgdbConfig(req, env, url, json, erreur);   // identité = connexion unique (jeton de session dans le corps)
     if (url.pathname === "/chatgdb/outil") return chatgdbOutil(req, env, json, erreur);
+    if (url.pathname.startsWith("/aide/")) return messagerie(req, env, ctx, url, json, erreur);   // messagerie d'aide (jeton de session dans le corps)
     const qui = await verifierJeton(req.headers.get("x-scouthub-jeton"), env.RELAIS_SECRET);
     if (!qui) return erreur(401, "Session ScoutHub invalide ou expirée : rechargez la page.");
     const admin = qui.r === "admin";

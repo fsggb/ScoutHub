@@ -1,0 +1,144 @@
+// Messagerie d'aide : un fil par personne, réponse de l'assistant de dépannage (ChatGDB) puis relais par les administrateurs.
+// Stockage : D1 (tables aide_*), jamais la feuille du classeur (écritures simultanées, données personnelles). Une personne ne lit QUE ses fils ;
+// les administrateurs voient tous les fils. Cahier des charges : docs/aide-messagerie.md.
+import { quiEstCe, envoyerMail } from "./auth.js";
+import { cleClaude, entetesClaude } from "./chatgdb.js";
+import { chercher } from "./chatgdb-outils.js";
+
+const MODELE = "claude-haiku-5-5", MAX_PAR_HEURE = 40, MAX_TEXTE = 4000, FRAPPE_MS = 6000;
+const IA_NOM = "Claude G.";
+const SIGNATURE = "\n\nFSS\n" + IA_NOM;
+
+const PROMPT = `Tu es « ${IA_NOM} », membre du service informatique de la Fédération des Scouts et Guides Godefroy de Bouillon (FSGGB). Tu écris à des chefs, parents et bénévoles qui rencontrent une difficulté avec les outils numériques de la fédération (intranet ScoutHub, ChatGDB, cartes, boutique, Google, etc.).
+RÔLE : dépannage uniquement. Tu ne fais pas la conversation : si la demande n'est pas une aide sur les outils, réponds poliment en une phrase que tu es là pour le dépannage et rien d'autre.
+STYLE : naturel, chaleureux, simple, comme un collègue bénévole qui écrit vite et bien. Phrases courtes, pas de listes à rallonge, pas d'emojis, pas de formules d'assistant (« En tant qu'IA », « Je suis ravi de vous aider »). Vouvoiement. Commence par « Bonjour [prénom si connu], » seulement au premier message du fil. Termine TOUJOURS par la ligne « FSS » puis, sur la ligne suivante, « ${IA_NOM} » (jamais « Cordialement »).
+HONNÊTETÉ : tu ne dis jamais que tu es un être humain. Si la personne demande sincèrement si tu es une IA, un robot ou une vraie personne, réponds simplement la vérité : tu es l'assistant du service informatique (une IA), appuyé par l'équipe, et tu peux passer la main à un collègue.
+CONNAISSANCES : appuie-toi sur les fiches fournies ci-dessous. N'invente jamais une manipulation ni un réglage. Si tu n'es pas sûr, pose UNE question précise (quel outil, quel message, quel appareil).
+ESCALADE (cas rares) : seulement si, avec les fiches, tu ne peux vraiment pas résoudre (bug probable, accès à accorder, donnée à corriger, demande hors de ta portée). Dis alors à la personne que tu demandes l'avis d'un collègue qui s'y connaît mieux et que vous la recontactez ici, et ajoute à la toute fin de ta réponse, sur une ligne seule, le marqueur exact [[ESCALADE]] (il est retiré avant l'envoi).
+SÉCURITÉ : ne demande jamais de mot de passe. Ne révèle rien sur les autres membres.`;
+
+const ID = () => crypto.randomUUID().replace(/-/g, "").slice(0, 20);
+async function tables(env) {
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS aide_fils (id TEXT PRIMARY KEY, email TEXT NOT NULL, nom TEXT NOT NULL DEFAULT '', interlocuteur TEXT NOT NULL DEFAULT 'claude', statut TEXT NOT NULL DEFAULT 'ia', escalade INTEGER NOT NULL DEFAULT 0, cree INTEGER NOT NULL, maj INTEGER NOT NULL)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS aide_msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, fil TEXT NOT NULL, auteur TEXT NOT NULL, nom TEXT NOT NULL DEFAULT '', texte TEXT NOT NULL, cree INTEGER NOT NULL)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS aide_msgs_fil ON aide_msgs (fil, id)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS aide_fils_email ON aide_fils (email)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS aide_frappe (fil TEXT NOT NULL, qui TEXT NOT NULL, t INTEGER NOT NULL, PRIMARY KEY (fil, qui))"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS aide_equipe (email TEXT PRIMARY KEY, nom TEXT NOT NULL, visible INTEGER NOT NULL DEFAULT 1)")
+  ]);
+}
+let pret = false;
+const equipe = async env => [{ id: "claude", nom: IA_NOM, role: "Assistant du service informatique" }, ...(await env.DB.prepare("SELECT email, nom FROM aide_equipe WHERE visible = 1 ORDER BY nom").all()).results.map(m => ({ id: m.email, nom: m.nom, role: "Service informatique" }))];
+
+async function appelIA(env, fil, qui) {
+  const cle = await cleClaude(env); if (!cle) throw new Error("Clé absente");
+  const msgs = (await env.DB.prepare("SELECT auteur, nom, texte FROM aide_msgs WHERE fil = ? ORDER BY id DESC LIMIT 20").bind(fil.id).all()).results.reverse();
+  const dernier = msgs.filter(m => m.auteur === "user").pop();
+  let fiches = ""; try { const r = await chercher(env, String(dernier && dernier.texte || "").slice(0, 300)); if (Array.isArray(r) && r.length) fiches = "\n\nFICHES DE CONNAISSANCES TROUVÉES :\n" + JSON.stringify(r).slice(0, 6000); } catch { /* sans fiches */ }
+  const messages = []; for (const m of msgs) { const role = m.auteur === "user" ? "user" : "assistant"; if (messages.length && messages[messages.length - 1].role === role) messages[messages.length - 1].content += "\n" + m.texte; else messages.push({ role, content: m.texte }); }
+  if (!messages.length || messages[0].role !== "user") messages.unshift({ role: "user", content: "(début du fil)" });
+  const prenom = String(qui.n || "").split(/\s+/)[0];
+  const res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: entetesClaude(env, cle), body: JSON.stringify({ model: MODELE, max_tokens: 700, system: PROMPT + (prenom ? "\nPrénom de la personne : " + prenom + "." : "") + (msgs.filter(m => m.auteur === "ia").length ? "\nCe n'est pas le premier message du fil." : "\nC'est le premier message du fil.") + fiches, messages }) });
+  if (!res.ok) throw new Error("Claude " + res.status);
+  const j = await res.json();
+  return String((j.content || []).filter(b => b.type === "text").map(b => b.text).join("")).trim();
+}
+async function dossier(env, fil) {
+  const msgs = (await env.DB.prepare("SELECT auteur, nom, texte, cree FROM aide_msgs WHERE fil = ? ORDER BY id").bind(fil.id).all()).results;
+  const corps = ["Dossier d'aide transmis par l'assistant (Claude G.)", "", "Personne : " + fil.nom + " <" + fil.email + ">", "Fil : " + fil.id, "Ouvert le : " + new Date(fil.cree).toISOString(), "", "— Conversation —", ...msgs.map(m => "[" + new Date(m.cree).toISOString().slice(0, 16).replace("T", " ") + "] " + (m.auteur === "user" ? fil.nom : m.nom || m.auteur) + " : " + m.texte), "", "Répondre depuis l'administration (page Aide, vue administrateur) : la personne verra la réponse dans son fil."];
+  return corps.join("\n");
+}
+async function repondreIA(env, fil, qui) {
+  const frappe = () => env.DB.prepare("INSERT OR REPLACE INTO aide_frappe (fil, qui, t) VALUES (?, 'claude', ?)").bind(fil.id, Date.now()).run();
+  await frappe();
+  let texte;
+  try { texte = await appelIA(env, fil, qui); } catch { texte = "Bonjour, je rencontre un souci de mon côté pour répondre à l'instant. Je transmets votre message à un collègue, qui vous répondra ici dès que possible." + SIGNATURE + "\n[[ESCALADE]]"; }
+  const escalade = /\[\[ESCALADE\]\]/.test(texte);
+  texte = texte.replace(/\s*\[\[ESCALADE\]\]\s*/g, "").trim();
+  if (!/\nFSS\s*\n/.test("\n" + texte + "\n")) texte = texte.replace(/\s*(cordialement|bien cordialement)[,.]?\s*$/i, "").trim() + SIGNATURE;
+  const t = Date.now();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO aide_msgs (fil, auteur, nom, texte, cree) VALUES (?, 'ia', ?, ?, ?)").bind(fil.id, IA_NOM, texte.slice(0, MAX_TEXTE), t),
+    env.DB.prepare("DELETE FROM aide_frappe WHERE fil = ? AND qui = 'claude'").bind(fil.id),
+    env.DB.prepare("UPDATE aide_fils SET maj = ?, statut = CASE WHEN ? = 1 THEN 'escalade' ELSE statut END WHERE id = ?").bind(t, escalade ? 1 : 0, fil.id)
+  ]);
+  if (escalade && !fil.escalade) {
+    await env.DB.prepare("UPDATE aide_fils SET escalade = 1 WHERE id = ?").bind(fil.id).run();
+    try { await envoyerMail(env, env.GMAIL_SENDER, "[Aide ScoutHub] " + fil.nom + " a besoin d'un humain", await dossier(env, fil)); } catch { /* le fil reste visible dans la vue administrateur */ }
+  }
+}
+const publicMsg = m => ({ id: m.id, auteur: m.auteur === "user" ? "moi" : m.auteur === "ia" ? "claude" : "equipe", nom: m.nom, texte: m.texte, t: m.cree });
+
+export async function messagerie(req, env, ctx, url, json, erreur) {
+  const r = await req.json().catch(() => ({}));
+  let qui; try { qui = await quiEstCe(env, r.token); } catch (e) { return erreur(e && e.code || 401, "Session expirée : reconnectez-vous."); }
+  if (!pret) { await tables(env); pret = true; }
+  const admin = qui.r === "admin", chemin = url.pathname.replace(/^\/aide\//, "");
+  const filDe = async id => { const f = await env.DB.prepare("SELECT * FROM aide_fils WHERE id = ?").bind(String(id || "")).first(); return f && (admin || f.email === qui.e) ? f : null; };
+  const apres = Math.max(0, parseInt(r.apres, 10) || 0);
+
+  if (chemin === "lire") {   // mon fil (le plus récent ouvert) + messages après `apres` + qui écrit
+    const f = r.fil ? await filDe(r.fil) : await env.DB.prepare("SELECT * FROM aide_fils WHERE email = ? ORDER BY maj DESC LIMIT 1").bind(qui.e).first();
+    const eq = await equipe(env);
+    if (!f) return json(200, { ok: true, fil: null, messages: [], equipe: eq });
+    const ms = (await env.DB.prepare("SELECT * FROM aide_msgs WHERE fil = ? AND id > ? ORDER BY id LIMIT 200").bind(f.id, apres).all()).results;
+    const ecrit = (await env.DB.prepare("SELECT qui FROM aide_frappe WHERE fil = ? AND t > ? AND qui != ?").bind(f.id, Date.now() - FRAPPE_MS, admin ? "h:" + qui.e : "user").all()).results.map(x => x.qui === "claude" ? IA_NOM : x.qui === "user" ? f.nom : (eq.find(m => "h:" + m.id === x.qui) || {}).nom || "Service informatique");
+    return json(200, { ok: true, fil: { id: f.id, interlocuteur: f.interlocuteur, statut: f.statut }, messages: ms.map(publicMsg), ecrit, equipe: eq });
+  }
+  if (chemin === "frappe") {
+    const f = await filDe(r.fil); if (!f) return erreur(404, "Conversation introuvable.");
+    await env.DB.prepare("INSERT OR REPLACE INTO aide_frappe (fil, qui, t) VALUES (?, ?, ?)").bind(f.id, admin && f.email !== qui.e ? "h:" + qui.e : "user", Date.now()).run();
+    return json(200, { ok: true });
+  }
+  if (chemin === "envoyer") {
+    const texte = String(r.texte || "").trim().slice(0, MAX_TEXTE); if (!texte) return erreur(400, "Message vide.");
+    const eq = await equipe(env), choix = String(r.interlocuteur || "claude");
+    let f = r.fil ? await filDe(r.fil) : null;
+    const t = Date.now();
+    if (f && admin && f.email !== qui.e) {   // un administrateur répond : l'assistant se tait jusqu'à ce qu'on lui rende la main
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO aide_msgs (fil, auteur, nom, texte, cree) VALUES (?, ?, ?, ?, ?)").bind(f.id, "h:" + qui.e, String(qui.n || "Service informatique").slice(0, 60), texte, t),
+        env.DB.prepare("UPDATE aide_fils SET statut = 'humain', maj = ? WHERE id = ?").bind(t, f.id),
+        env.DB.prepare("DELETE FROM aide_frappe WHERE fil = ? AND qui LIKE 'h:%'").bind(f.id)
+      ]);
+      return json(200, { ok: true, fil: f.id });
+    }
+    const n = (await env.DB.prepare("SELECT COUNT(*) n FROM aide_msgs m JOIN aide_fils f ON f.id = m.fil WHERE f.email = ? AND m.auteur = 'user' AND m.cree > ?").bind(qui.e, t - 3600e3).first()).n;
+    if (!admin && n >= MAX_PAR_HEURE) return erreur(429, "Beaucoup de messages en peu de temps : patientez un moment.");
+    if (!f) {
+      f = { id: ID(), email: qui.e, nom: String(qui.n || qui.e).slice(0, 80), interlocuteur: eq.some(x => x.id === choix) ? choix : "claude", statut: "ia", escalade: 0, cree: t, maj: t };
+      f.statut = f.interlocuteur === "claude" ? "ia" : "humain";
+      await env.DB.prepare("INSERT INTO aide_fils (id, email, nom, interlocuteur, statut, escalade, cree, maj) VALUES (?, ?, ?, ?, ?, 0, ?, ?)").bind(f.id, f.email, f.nom, f.interlocuteur, f.statut, t, t).run();
+    } else if (eq.some(x => x.id === choix) && choix !== f.interlocuteur) {
+      f.interlocuteur = choix; f.statut = choix === "claude" ? "ia" : "humain";
+      await env.DB.prepare("UPDATE aide_fils SET interlocuteur = ?, statut = ? WHERE id = ?").bind(choix, f.statut, f.id).run();
+    }
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO aide_msgs (fil, auteur, nom, texte, cree) VALUES (?, 'user', ?, ?, ?)").bind(f.id, f.nom, texte, t),
+      env.DB.prepare("UPDATE aide_fils SET maj = ? WHERE id = ?").bind(t, f.id),
+      env.DB.prepare("DELETE FROM aide_frappe WHERE fil = ? AND qui = 'user'").bind(f.id)
+    ]);
+    if (f.statut === "ia") ctx.waitUntil(repondreIA(env, f, qui).catch(() => {}));
+    else try { await envoyerMail(env, env.GMAIL_SENDER, "[Aide ScoutHub] Nouveau message de " + f.nom, await dossier(env, f)); } catch { /* visible dans la vue administrateur */ }
+    return json(200, { ok: true, fil: f.id });
+  }
+  if (chemin === "admin/fils") {
+    if (!admin) return erreur(403, "Réservé au service informatique.");
+    const l = (await env.DB.prepare("SELECT f.id, f.nom, f.email, f.statut, f.interlocuteur, f.maj, (SELECT texte FROM aide_msgs WHERE fil = f.id ORDER BY id DESC LIMIT 1) dernier FROM aide_fils f ORDER BY f.maj DESC LIMIT 100").all()).results;
+    return json(200, { ok: true, fils: l });
+  }
+  if (chemin === "admin/rendre") {   // rend la main à l'assistant (ou clôt)
+    if (!admin) return erreur(403, "Réservé au service informatique.");
+    const f = await filDe(r.fil); if (!f) return erreur(404, "Conversation introuvable.");
+    await env.DB.prepare("UPDATE aide_fils SET statut = ? WHERE id = ?").bind(r.clore ? "clos" : "ia", f.id).run();
+    return json(200, { ok: true });
+  }
+  if (chemin === "admin/equipe") {   // ajoute / retire un membre visible : { email, nom, visible }
+    if (!admin) return erreur(403, "Réservé au service informatique.");
+    const email = String(r.email || "").trim().toLowerCase(); if (!/^[^\s@]+@fsggb\.fr$/.test(email)) return erreur(400, "Adresse @fsggb.fr attendue.");
+    await env.DB.prepare("INSERT INTO aide_equipe (email, nom, visible) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET nom = excluded.nom, visible = excluded.visible").bind(email, String(r.nom || email).slice(0, 60), r.visible === false ? 0 : 1).run();
+    return json(200, { ok: true, equipe: await equipe(env) });
+  }
+  return erreur(404, "Adresse inconnue.");
+}
