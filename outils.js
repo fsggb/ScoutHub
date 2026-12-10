@@ -59,6 +59,7 @@
     const strong = Object.assign(document.createElement("strong"), { textContent: a.nom });
     const small = Object.assign(document.createElement("small"), { textContent: a.desc });
     text.append(strong, small); if (!grand) link.append(badge, text);
+    if (a.desc) link.title = a.nom + " : " + a.desc;   // la description n'apparaît qu'au survol (infobulle)
     if (Portail.isAdmin && (a.admin || a.masque || a.protege || a.role)) link.append(Object.assign(document.createElement("em"), { className: "hidden-flag", textContent: a.admin ? "Administrateur" : a.masque ? "Masquée pour les autres" : a.role ? "Réservée : " + (Hub.ROLE_LABELS[a.role] || a.role) + " et plus" : "Réservée aux @fsggb.fr" }));
     if (Hub.user) {
       const perso = masquePerso(a.id), hide = document.createElement("button");
