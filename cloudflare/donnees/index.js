@@ -236,7 +236,10 @@ const gestionnaire = {
     const r = await req.json().catch(() => ({}));
     if (typeof r.token !== "string" || !r.token) return erreur(401, "Session expirée : reconnectez-vous.");
     const comme = typeof r.comme === "string" && r.comme.trim() ? r.comme.trim().toLowerCase() : "";
-    const p = await portee(env, r.token, comme);
+    let p = await portee(env, r.token, comme);
+    // Accès tout juste partagé dans la feuille (« Partage aux assistants » ou « Groupes et unités ») : la synchronisation n'a peut-être pas encore eu lieu.
+    // Une personne sans accès déclenche donc la vérification AVANT la réponse (au plus une par minute) : plus besoin de recharger la page ni d'attendre 23 h.
+    if (p && p.acces === "aucun" && !comme && (url.pathname === "/donnees/moi" || url.pathname === "/donnees/arbre")) { derniereVerif = 0; await verifierMaj(env); p = await portee(env, r.token, comme); }
     if (!p) { await journaliser(env, "inconnu", "refus", url.pathname, 0, comme).catch(() => {}); return erreur(403, comme ? "Simulation refusée." : "Session expirée ou accès refusé."); }
     const reel = p.reel, simule = !!p.simule, admin = p.acces === "tout" && !simule && p.admin_reel;
 
