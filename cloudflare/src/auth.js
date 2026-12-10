@@ -803,7 +803,8 @@ export async function authRoute(req, env, url, json, erreur) {
       const reel = await sessionEmail(env, r.token), u = await effectif(env, reel);
       const role = u ? normRole(u.role) : "adherent";
       const h = await env.DB.prepare("SELECT source FROM habilitations WHERE email = ?1 AND (expire IS NULL OR expire > " + Date.now() + ")").bind(reel).first();
-      const peutPartager = PARTAGEABLES.includes(role) && !(h && h.source === "partage");
+      const peutPartager = (PARTAGEABLES.includes(role) || role === "admin") && !(h && h.source === "partage");
+      const roleDonne = role === "admin" ? "equipe_nationale" : role;   // l'administrateur partage un accès « équipe nationale » (toutes les données, sans les droits d'administration)
       if (url.pathname === "/auth/assistants") {
         const rows = (await lignesAssistants(env).catch(() => [])).filter(x => x.par === reel);
         return json(200, { ok: true, peut: peutPartager, role, motif: peutPartager ? "" : (role === "admin" ? "Les droits d'administrateur ne se partagent pas." : h && h.source === "partage" ? "Un accès partagé ne peut pas être repartagé." : "Votre profil n'a pas d'accès à partager."), assistants: rows.map(x => ({ mail: x.mail, nom: x.nom, prenom: x.prenom, expire: x.expire, termine: !!x.expire && x.expire < Date.now(), date: x.date })) });
@@ -817,10 +818,10 @@ export async function authRoute(req, env, url, json, erreur) {
         if (rows.some(x => x.mail === mail)) throw new Erreur("Cette adresse est déjà dans votre liste (retirez-la d'abord pour changer la date).");
         let fin = null; if (r.expire) { fin = dateFin(String(r.expire)); if (!fin || fin < Date.now() || fin > Date.now() + 400 * 86400000) throw new Erreur("Date de fin invalide (dans le futur, un an au plus)."); }
         const g = u.groupe_id ? await env.DB.prepare("SELECT nom FROM groupes WHERE id = ?1").bind(u.groupe_id).first() : null, un = u.unite_id ? await env.DB.prepare("SELECT nom FROM unites WHERE id = ?1").bind(u.unite_id).first() : null;
-        try { await ajouterFeuille(env, "'Partage aux assistants'!A:I", [new Date().toLocaleDateString("fr-FR"), g ? g.nom : "", un ? un.nom : "", mail, String(r.nom || "").trim().slice(0, 60), String(r.prenom || "").trim().slice(0, 60), fin ? fr(fin) : "", reel, role], [PLAGE_ASSISTANTS]); }
+        try { await ajouterFeuille(env, "'Partage aux assistants'!A:I", [new Date().toLocaleDateString("fr-FR"), g ? g.nom : "", un ? un.nom : "", mail, String(r.nom || "").trim().slice(0, 60), String(r.prenom || "").trim().slice(0, 60), fin ? fr(fin) : "", reel, roleDonne], [PLAGE_ASSISTANTS]); }
         catch (e) { if (e instanceof Erreur && e.message === "LECTURE_SEULE") throw new Erreur("Le serveur ne peut pas écrire dans la feuille : elle doit être partagée avec lui en « Éditeur »."); throw e; }
         const ex = await env.DB.prepare("SELECT role FROM habilitations WHERE email = ?1").bind(mail).first();
-        if (!ex || ROLES.indexOf(role) > ROLES.indexOf(ex.role)) await env.DB.prepare("INSERT INTO habilitations (email, role, groupe_id, unite_id, maj, expire, source) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'partage') ON CONFLICT(email) DO UPDATE SET role = excluded.role, groupe_id = excluded.groupe_id, unite_id = excluded.unite_id, maj = excluded.maj, expire = excluded.expire, source = 'partage'").bind(mail, role, u.groupe_id || null, role === "chef_unite" ? (u.unite_id || null) : null, Date.now(), fin).run();
+        if (!ex || ROLES.indexOf(roleDonne) > ROLES.indexOf(ex.role)) await env.DB.prepare("INSERT INTO habilitations (email, role, groupe_id, unite_id, maj, expire, source) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'partage') ON CONFLICT(email) DO UPDATE SET role = excluded.role, groupe_id = excluded.groupe_id, unite_id = excluded.unite_id, maj = excluded.maj, expire = excluded.expire, source = 'partage'").bind(mail, roleDonne, u.groupe_id || null, roleDonne === "chef_unite" ? (u.unite_id || null) : null, Date.now(), fin).run();
         await journaliserAction(env, reel, "partage+", { mail, jusqu_au: fin ? fr(fin) : "sans limite" });
         return json(200, { ok: true });
       }
