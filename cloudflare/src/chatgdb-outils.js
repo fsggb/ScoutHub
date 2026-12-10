@@ -15,7 +15,7 @@ async function index(env) {
   const r = await lire(env, "/connaissances/index.json"); if (!r) return null;
   memoIndex = await r.json(); memoDate = Date.now(); return memoIndex;
 }
-async function chercher(env, requete, theme) {
+export async function chercher(env, requete, theme) {
   const idx = await index(env); if (!idx || !idx.fiches) return null;
   const mots = norm(requete).split(" ").filter(m => m.length > 2).slice(0, 12), th = norm(theme), voisins = {};
   (idx.liens || []).forEach(l => { (voisins[l.de] = voisins[l.de] || []).push(l.vers); (voisins[l.vers] = voisins[l.vers] || []).push(l.de); });

@@ -341,7 +341,7 @@ async function lireFeuilleBrut(env, sub, plage) {
   if (!res.ok) throw new Erreur("Lecture de la feuille refusée : " + (j.error?.message || res.status), 502);
   return j.values || [];
 }
-async function envoyerMail(env, destinataire, sujet, corps) {
+export async function envoyerMail(env, destinataire, sujet, corps) {
   const message = ["From: ScoutHub FSGGB <" + env.GMAIL_SENDER + ">", "To: " + destinataire, "Subject: =?utf-8?B?" + btoa(unescape(encodeURIComponent(sujet))) + "?=", "Content-Type: text/plain; charset=utf-8", "", corps].join("\r\n");
   const jeton = await jetonGmail(env);
   const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/" + encodeURIComponent(env.GMAIL_SENDER) + "/messages/send", {

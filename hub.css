@@ -536,3 +536,13 @@ body:has(#dr-filtre) .home-head{margin-top:12px;margin-bottom:8px}body:has(#dr-f
 .badge-fede.badge-fsspx{width:32px;height:32px}.badge-fede.badge-fsspx img{width:28px;height:28px;object-fit:cover;border-radius:50%}
 /* Descriptions des outils : visibles seulement au survol (infobulle), pas dans l'affichage. */
 .app-tile small,.app-tile .tile-label small{display:none!important}
+/* Messagerie d'aide (style messagerie instantanée) */
+.aide-chat{display:flex;flex-direction:column;gap:10px;margin-bottom:18px}.aide-tete{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}.aide-tete h2{margin:0}
+.aide-qui{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text-secondary)}.aide-qui select{min-height:36px;border:1px solid #d9dbf0;border-radius:8px;padding:0 8px;background:#fff}
+.aide-info{margin:0;font-size:13px}.aide-fil{display:flex;flex-direction:column;gap:8px;min-height:180px;max-height:52vh;overflow:auto;padding:12px;border-radius:12px;background:#eef0f8}
+.aide-bulle{max-width:82%;padding:8px 11px;border-radius:14px;background:#fff;box-shadow:0 1px 2px #0007611a;align-self:flex-start}.aide-bulle.moi{align-self:flex-end;background:#e4e7ff}
+.aide-bulle strong{display:block;font-size:12px;color:var(--navy)}.aide-texte{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.4}.aide-bulle small{display:block;text-align:right;font-size:10px;color:#6b6e80;margin-top:2px}
+.aide-ecrit{font-size:12px;color:var(--text-secondary);font-style:italic;min-height:16px}.aide-vide{margin:auto}
+.aide-form{display:flex;gap:8px;align-items:flex-end}.aide-form textarea{flex:1;resize:none;border:1px solid #d9dbf0;border-radius:12px;padding:9px 11px;font:inherit;min-height:40px;max-height:140px}
+.aide-admin{border:1px dashed #c9cce6;border-radius:10px;padding:8px;display:grid;gap:6px}.aide-liste{display:grid;gap:4px;max-height:180px;overflow:auto}.aide-ligne{text-align:left;border:1px solid #e2e4f0;border-radius:8px;background:#fff;padding:6px 8px;display:grid;gap:2px;cursor:pointer}.aide-ligne.actif{border-color:var(--gold)}.aide-ligne small{color:#6b6e80;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:600px){.aide-bulle{max-width:92%}.aide-fil{max-height:46vh}}
