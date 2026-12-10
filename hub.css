@@ -574,3 +574,4 @@ body:has(#dr-filtre) .home-head{margin-top:12px;margin-bottom:8px}body:has(#dr-f
 .gc-pj{display:flex;gap:8px;align-items:center;padding:6px 16px 0}.gc-pj img{height:54px;border-radius:8px}.gc-pj button{border:0;background:#eef0f8;border-radius:50%;width:24px;height:24px;cursor:pointer}
 .gc-info{margin:0;padding:0 16px 10px;font-size:11.5px;color:#7a7d90}
 @media (max-width:760px){.gc{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:calc(100vh - 150px);border-radius:12px}.gc-side{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid #e8eaf4}.gc-side-tete,.gc-equipe .gc-titre,.gc-admin .gc-titre{display:none}.gc-equipe{display:flex}.gc-admin{display:flex;border:0;margin:0;padding:0}.gc-personne{flex:none;margin:6px 2px}.gc-personne small{display:none}.gc-corps{max-width:86%}}
+.gc,.gc button,.gc textarea{font-family:Roboto,"Segoe UI",system-ui,-apple-system,Arial,sans-serif}
