@@ -262,7 +262,7 @@ const jetonGmail = env => jetonGoogle(env, "https://www.googleapis.com/auth/gmai
 // Workspace (Sécurité > Contrôles des API > Délégation à l'échelle du domaine), pour le client du compte de
 // service. SHEET_ID : identifiant de la feuille (dans son URL, après /d/) ; SHEET_SUB : compte @fsggb.fr usurpé
 // pour la lecture (doit avoir accès à la feuille).
-const PLAGE_OUTILS = "Outils!A2:J300", PLAGE_SECTIONS = "Sections!A2:C100", PLAGE_TEXTES = "Textes!A2:B2000";
+const PLAGE_OUTILS = "Outils!A2:K300", PLAGE_SECTIONS = "Sections!A2:C100", PLAGE_TEXTES = "Textes!A2:B2000";
 const CLASSEUR_PAR_DEFAUT = "1a5kRDIxKSzTQe41KtVgSlgzVB6oj9aPEYYxvy7Z7Qxs";   // classeur « intranet » (var CLASSEUR_ID)
 const memoFeuilles = new Map();
 async function lireFeuille(env, sub, plage) {
@@ -614,7 +614,7 @@ export async function authRoute(req, env, url, json, erreur) {
           const titreSec = String(l[5] || "").trim(), secId = titreSec ? slug(titreSec) : "";
           const rel = !/^https?:\/\//i.test(String(l[3]).trim()) && lien(String(l[3]).trim()) === String(l[3]).trim();
           return { cle, nom: (d && d.nom) || String(l[0]).trim(), desc: (d && d.description) || l[1] || "", lien: lien(String(l[3]).trim()), image: String(l[2] || "").trim().slice(0, 300),
-            masque: oui(l[7]), featured: /featured/.test(opts), crop: /crop/.test(opts), fede: /fede/.test(opts), fsspx: /fsspx/.test(opts), defaut: /defaut/.test(opts), local: rel,
+            masque: oui(l[7]), featured: /featured/.test(opts), crop: /crop/.test(opts), fede: /fede/.test(opts) || /^fede$/i.test(String(l[10] || "").trim()), fsspx: /fsspx/.test(opts) || /^fsspx$/i.test(String(l[10] || "").trim()), vignette: String(l[10] || "").trim().slice(0, 200), defaut: /defaut/.test(opts), local: rel,
             section: (d && d.section) || secId, sectionTitre: titreSec, ordre: d && d.ordre !== null && d.ordre !== undefined ? d.ordre : (parseInt(l[6], 10) || 0) };
         });
       const layout = { sections: [], apps: [] };

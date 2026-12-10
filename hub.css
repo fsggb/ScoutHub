@@ -532,3 +532,5 @@ body:has(#dr-filtre) .home-head{margin-top:12px;margin-bottom:8px}body:has(#dr-f
 /* onglets : sur une seule ligne, défilables si trop longs */
 .atabs,.tabs{overflow-x:auto;flex-wrap:nowrap;white-space:nowrap;scrollbar-width:none}.atabs::-webkit-scrollbar{display:none}.atabs [role=tab]{flex:none}
 @media (max-width:640px){.muted,small.muted{font-size:13px}.stat{min-width:0;flex:1 1 40%;padding:10px 12px}.stat b{font-size:22px}.atabs [role=tab]{padding:10px 12px}}
+/* Vignette d'une application externe (ex. FSSPX) : le logo remplit la pastille, comme celui de la fédération. */
+.badge-fede.badge-fsspx{width:32px;height:32px}.badge-fede.badge-fsspx img{width:28px;height:28px;object-fit:cover;border-radius:50%}

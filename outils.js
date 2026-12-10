@@ -51,7 +51,9 @@
       if (a.crop) { badge = document.createElement("span"); badge.className = "app-badge crop"; badge.style.backgroundImage = `url("${icon}")`; }
       else { badge = document.createElement("img"); badge.className = "app-badge"; badge.alt = ""; badge.decoding = "async"; badge.loading = "eager"; badge.src = icon; badge.onerror = () => { if (icon !== "assets/fsggb.png") badge.src = "assets/fsggb.png"; }; }
     }
-    if (a.fsspx) { const b = document.createElement("span"); b.className = "badge-fede badge-fsspx"; b.title = "Application de la FSSPX (site externe)"; b.innerHTML = '<img src="assets/badges/fsspx.png" alt="FSSPX">'; link.append(b); }
+    // Vignette (colonne K de la feuille) : « fsspx », « fede » ou le chemin d'une image (assets/badges/…, Images/… du Drive).
+    const vig = a.vignette && !/^(fede|fsspx)$/i.test(a.vignette) ? (Hub.urlImage(a.vignette) || (/^assets\/[\w.\/\-]{1,80}$/.test(a.vignette) ? a.vignette : "")) : "";
+    if (vig || a.fsspx) { const b = document.createElement("span"); b.className = "badge-fede badge-fsspx"; b.title = a.fsspx || !vig ? "Application de la FSSPX (site externe)" : "Application externe"; const im = document.createElement("img"); im.src = vig || "assets/badges/fsspx.png"; im.alt = ""; b.append(im); link.append(b); }
     else if (a.fede) { const b = document.createElement("span"); b.className = "badge-fede"; b.title = "Application de la fédération"; b.innerHTML = '<img src="assets/fsggb.png" alt="">FSGGB'; link.append(b); }   // même style que la pastille « administrateur »
     const text = document.createElement("span");
     const strong = Object.assign(document.createElement("strong"), { textContent: a.nom });
