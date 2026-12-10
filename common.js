@@ -1,6 +1,8 @@
 // Socle commun des pages ScoutHub : session, appels au serveur, barre de navigation.
 (() => {
   "use strict";
+  // Copies des images du Drive (version GitHub, sans serveur) : « chemin du Drive en minuscules » → fichier du dépôt.
+  const IMAGES_LOCALES = {"images/accueil_images/3.documentation.jpg": "images/Accueil_Images-3.Documentation.jpg", "images/accueil_images/4.image.082418.jpg": "images/Accueil_Images-4.Image.082418.jpg", "images/accueil_images/5.image.121659.jpg": "images/Accueil_Images-5.Image.121659.jpg", "images/menu_images/gestion_unite": "images/Menu_images-Gestion_unite.png", "images/menu_images/comptabilité": "images/Menu_images-Comptabilite.jpg", "images/menu_images/procuration": "images/Menu_images-Procuration.jpg", "images/menu_images/contact_unite": "images/Menu_images-Contact_unite.png", "images/menu_images/agenda": "images/Menu_images-Agenda.png", "images/menu_images/préparation de raids.jpg": "images/Menu_images-Preparation_de_raids.jpg"};
   const TOKEN_KEY = "scouthub.token";
   const store = {
     get: () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } },
@@ -54,9 +56,17 @@
     },
     simule,
     // Image de fond d'une carte (Drive, servie par l'intranet seulement ; hors intranet : le dégradé habituel). Chargée en différé.
+    // Adresse d'une image du Drive (« Images/… ») : servie par l'intranet ; sur la version GitHub (sans serveur), copie enregistrée dans le dépôt.
+    urlImage(chemin) {
+      const p = String(chemin || "").split("/").filter(Boolean).join("/");
+      if (!/^images\//i.test(p)) return "";
+      if (window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET) return "/img/" + p.split("/").map(encodeURIComponent).join("/");
+      return IMAGES_LOCALES[p.toLowerCase()] || "";
+    },
+    // Image de fond d'une carte, chargée en différé.
     fondCarte(carte, image) {
-      if (!image || !/^images\//i.test(image) || !window.SCOUTHUB_INTRANET || location.hostname !== window.SCOUTHUB_INTRANET) return;
-      const u = "/img/" + image.split("/").filter(Boolean).map(encodeURIComponent).join("/"), im = new Image();
+      const u = Hub.urlImage(image); if (!u) return;
+      const im = new Image();
       im.onload = () => { carte.style.backgroundImage = "linear-gradient(180deg, rgba(0,7,97,.04) 35%, rgba(0,7,97,.75)), url(\"" + u + "\")"; carte.style.backgroundSize = "cover"; carte.style.backgroundPosition = "center"; carte.classList.add("avec-image"); };
       im.src = u;
     },
@@ -325,7 +335,7 @@
       return (o.outils || []).filter(t => t.lien && !t.masque).map(t => ({
         id: String(t.nom || "").toLowerCase(), nom: String(t.nom).slice(0, 40), fede: !!t.fede, masque: false,
         url: intra ? String(t.lien).replace(/^https:\/\/fsggb\.github\.io\/(ScoutMap|CathIA|ScoutDraft|ScoutCAD|ChatGDB)\//, "$1/") : t.lien,
-        icone: /^assets\//.test(t.image || "") ? t.image : (intra && /^images\//i.test(t.image || "") ? "/img/" + t.image.split("/").filter(Boolean).map(encodeURIComponent).join("/") : (/^https:\/\//.test(t.image || "") ? t.image : "assets/fsggb.png")),
+        icone: /^assets\//.test(t.image || "") ? t.image : (Hub.urlImage(t.image) || (/^https:\/\//.test(t.image || "") ? t.image : "assets/fsggb.png")),
         local: !!t.local || /^(?![a-z]+:)/.test(t.lien) || intra
       }));
     },

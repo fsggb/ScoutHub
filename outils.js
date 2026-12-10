@@ -38,7 +38,7 @@
       link.append(b);
     }
     // Outil avec une image du Drive : tuile en GRAND, comme les boutons de Documentation et d'Inscriptions.
-    const grand = typeof a.icone === "string" && a.icone.startsWith("/img/");
+    const grand = typeof a.icone === "string" && (a.icone.startsWith("/img/") || a.icone.startsWith("images/"));
     if (grand) {
       link.classList.add("grand");
       const im = new Image(); im.onload = () => { link.style.backgroundImage = "linear-gradient(180deg, rgba(0,7,97,.04) 35%, rgba(0,7,97,.78)), url(\"" + a.icone + "\")"; link.classList.add("avec-image"); }; im.src = a.icone;
