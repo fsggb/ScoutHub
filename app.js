@@ -104,7 +104,7 @@
     const permis = new Set(Hub.tabs(Hub.user).map(t => t[2]));
     document.querySelectorAll("#home a.dash-card").forEach(a => { if (!permis.has(a.getAttribute("href"))) a.remove(); });
     // Images des boutons (feuille « Accueil » du classeur ; Outils n'y figure pas : image du menu des outils).
-    const IMG = {};   // images : feuille « Accueil » du classeur (colonne Image)
+    const IMG = { "documentation.html": "Images/Accueil_Images/3.Documentation.jpg", "inscriptions.html": "Images/Accueil_Images/4.Image.082418.jpg", "partage.html": "Images/Accueil_Images/5.Image.121659.jpg" };   // par défaut (version sans serveur) ; la feuille « Accueil » du classeur fait foi quand elle répond
     Hub.call("menu", { menu: "Accueil" }).then(o => { o.rubriques.forEach(r => { const n = r.nom.toLowerCase(); if (n === "documentation") IMG["documentation.html"] = r.image; if (n === "inscriptions") IMG["inscriptions.html"] = r.image; if (n === "partage aux assistants") IMG["partage.html"] = r.image; }); }).catch(() => {}).finally(() => document.querySelectorAll("#home a.dash-card").forEach(c => Hub.fondCarte(c, IMG[c.getAttribute("href")])));
   }
   async function enter() { await Hub.sessionIntranet(); if (!goNext()) showHome(); }

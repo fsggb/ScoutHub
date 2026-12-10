@@ -50,7 +50,7 @@
   const reecrire = u => surIntranet() ? String(u).replace(RELAYEES, "$1/") : u;
   function modelePilote(outils, layout) {
     const secs = (layout.sections || []).slice().sort((a, b) => (a.ordre || 0) - (b.ordre || 0)).map(x => ({ id: x.id, titre: x.titre, haut: false, ligne: x.ligne || "r-" + x.id, ordre: x.ordre }));
-    const img = t => t.image && /^assets\/icons\/[\w.\-]{1,60}$/.test(t.image) ? t.image : (t.image && /^images\//i.test(t.image) && window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET) ? "/img/" + t.image.split("/").map(encodeURIComponent).join("/") : (t.image && /^https:\/\//i.test(t.image) && safeIcon(t.image)) ? t.image : "assets/fsggb.png";
+    const img = t => t.image && /^assets\/icons\/[\w.\-]{1,60}$/.test(t.image) ? t.image : Hub.urlImage(t.image) || ((t.image && /^https:\/\//i.test(t.image) && safeIcon(t.image)) ? t.image : "assets/fsggb.png");
     const rang = id => { const i = secs.findIndex(x => x.id === id); return i < 0 ? 999 : i; };
     const apps = outils.filter(t => safeUrl(t.lien)).map(t => ({ id: slug(t.nom), section: secs.some(x => x.id === t.section) ? t.section : (secs[0] || {}).id, nom: String(t.nom).slice(0, 40), desc: String(t.desc || "").slice(0, 140), url: reecrire(t.lien), icone: img(t), crop: !!t.crop, featured: !!t.featured, fede: !!t.fede, defaut: !!t.defaut, masque: !!t.masque, protege: false, role: "", local: !!t.local || (surIntranet() && RELAYEES.test(t.lien)), admin: false, sso: "", dyn: true, cle: t.cle, ordre: t.ordre }))
       .sort((a, b) => rang(a.section) - rang(b.section) || (a.ordre || 0) - (b.ordre || 0));
@@ -63,7 +63,7 @@
   function appliquerOutils(m, outils, entrees, layout) {
     if (!Array.isArray(outils) && !Array.isArray(entrees)) { appliquerLayout(m, layout); return; }
     // Image Drive (servie par l'intranet seulement) : « Images/Menu_images/xxx » → /img/…, sinon le logo de la fédération.
-    const icone = t => (t.image && /^images\//i.test(t.image) && window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET) ? "/img/" + t.image.split("/").map(encodeURIComponent).join("/") : (t.image && /^https:\/\//i.test(t.image) && safeIcon(t.image)) ? t.image : "assets/fsggb.png";
+    const icone = t => Hub.urlImage(t.image) || ((t.image && /^https:\/\//i.test(t.image) && safeIcon(t.image)) ? t.image : "assets/fsggb.png");
     const titre = "Outils fédération", id = slug(titre), norm = u => String(u || "").replace(/^https?:\/\//, "").replace(/\/+$/, "").toLowerCase();
     let s = m.sections.find(x => x.titre === titre);
     if (!s) m.sections.push(s = { id, titre, haut: false });
@@ -81,7 +81,7 @@
     (entrees || []).forEach(e => {
       if (!safeUrl(e.url) || vus.has(norm(e.url))) return;
       vus.add(norm(e.url));
-      m.apps.push({ id: "entree-" + e.id, section: sect(e), nom: String(e.nom).slice(0, 40), desc: String(e.description || "").slice(0, 140), url: e.url, icone: (e.image && /^https:\/\//i.test(e.image) && safeIcon(e.image)) ? e.image : (e.image && /^images\//i.test(e.image) && window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET) ? "/img/" + e.image.split("/").map(encodeURIComponent).join("/") : "assets/fsggb.png", crop: false, featured: false, masque: false, protege: true, role: "", local: false, admin: false, sso: "", dyn: true, cle: e.cle, ordre: e.ordre, entree: e.audience ? e : undefined });
+      m.apps.push({ id: "entree-" + e.id, section: sect(e), nom: String(e.nom).slice(0, 40), desc: String(e.description || "").slice(0, 140), url: e.url, icone: (e.image && /^https:\/\//i.test(e.image) && safeIcon(e.image)) ? e.image : Hub.urlImage(e.image) || "assets/fsggb.png", crop: false, featured: false, masque: false, protege: true, role: "", local: false, admin: false, sso: "", dyn: true, cle: e.cle, ordre: e.ordre, entree: e.audience ? e : undefined });
     });
     appliquerLayout(m, layout);   // rangées, ordre et noms enregistrés par l'administrateur
   }
