@@ -333,7 +333,7 @@
       const intra = !!window.SCOUTHUB_INTRANET && location.hostname === window.SCOUTHUB_INTRANET;
       const o = await Hub.call("outils");
       return (o.outils || []).filter(t => t.lien && !t.masque).map(t => ({
-        id: String(t.nom || "").toLowerCase(), nom: String(t.nom).slice(0, 40), fede: !!t.fede, fsspx: !!t.fsspx, masque: false,
+        id: String(t.nom || "").toLowerCase(), nom: String(t.nom).slice(0, 40), fede: !!t.fede, fsspx: !!t.fsspx, vignette: String(t.vignette || ""), masque: false,
         url: intra ? String(t.lien).replace(/^https:\/\/fsggb\.github\.io\/(ScoutMap|CathIA|ScoutDraft|ScoutCAD|ChatGDB)\//, "$1/") : t.lien,
         icone: /^assets\//.test(t.image || "") ? t.image : (Hub.urlImage(t.image) || (/^https:\/\//.test(t.image || "") ? t.image : "assets/fsggb.png")),
         local: !!t.local || /^(?![a-z]+:)/.test(t.lien) || intra
