@@ -38,7 +38,7 @@
       link.append(b);
     }
     // Outil avec une image du Drive : tuile en GRAND, comme les boutons de Documentation et d'Inscriptions.
-    const grand = typeof a.icone === "string" && (a.icone.startsWith("/img/") || a.icone.startsWith("images/"));
+    const grand = typeof a.icone === "string" && (a.icone.startsWith("/img/") || a.icone.startsWith("images/") || a.icone.startsWith("assets/images/"));
     if (grand) {
       link.classList.add("grand");
       const im = new Image(); im.onload = () => { link.style.backgroundImage = "linear-gradient(180deg, rgba(0,7,97,.04) 35%, rgba(0,7,97,.78)), url(\"" + a.icone + "\")"; link.classList.add("avec-image"); }; im.src = a.icone;
@@ -51,7 +51,8 @@
       if (a.crop) { badge = document.createElement("span"); badge.className = "app-badge crop"; badge.style.backgroundImage = `url("${icon}")`; }
       else { badge = document.createElement("img"); badge.className = "app-badge"; badge.alt = ""; badge.decoding = "async"; badge.loading = "eager"; badge.src = icon; badge.onerror = () => { if (icon !== "assets/fsggb.png") badge.src = "assets/fsggb.png"; }; }
     }
-    if (a.fede) { const b = document.createElement("span"); b.className = "badge-fede"; b.title = "Application de la fédération"; b.innerHTML = '<img src="assets/fsggb.png" alt="">FSGGB'; link.append(b); }   // même style que la pastille « administrateur »
+    if (a.fsspx) { const b = document.createElement("span"); b.className = "badge-fede badge-fsspx"; b.title = "Application de la FSSPX (site externe)"; b.innerHTML = '<img src="assets/badges/fsspx.png" alt="FSSPX">'; link.append(b); }
+    else if (a.fede) { const b = document.createElement("span"); b.className = "badge-fede"; b.title = "Application de la fédération"; b.innerHTML = '<img src="assets/fsggb.png" alt="">FSGGB'; link.append(b); }   // même style que la pastille « administrateur »
     const text = document.createElement("span");
     const strong = Object.assign(document.createElement("strong"), { textContent: a.nom });
     const small = Object.assign(document.createElement("small"), { textContent: a.desc });
