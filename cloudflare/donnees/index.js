@@ -13,7 +13,9 @@ import { FEUILLES } from "./feuilles.js";
 const enc = new TextEncoder(), dec = new TextDecoder();
 const VERS_B64 = u8 => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
 const DE_B64 = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
-const PAGE = 100, PLAFOND_HEURE = 6000, SCAN_MAX = 1500;
+// PLAFOND_HEURE : lignes SERVIES (envoyées au navigateur) par personne et par heure : c'est la limite contre l'aspiration des données.
+// Une recherche déchiffre jusqu'à SCAN_MAX lignes sur le serveur mais n'en renvoie que les correspondances : seules celles-ci comptent.
+const PAGE = 100, PLAFOND_HEURE = 20000, SCAN_MAX = 1500, CACHE_REPLI_S = 300;
 
 // ---------- chiffrement ----------
 const clesMemo = new Map();
@@ -159,6 +161,40 @@ const journaliser = async (env, email, action, feuille, n, comme) => {
   try { await env.DB.prepare("INSERT INTO journal (ts, email, action, feuille, n, comme) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").bind(Date.now(), email, action, feuille || "", n || 0, comme || "").run(); }
   catch (e) { console.warn("AUDIT " + JSON.stringify({ ts: Date.now(), email, action, feuille: feuille || "", n: n || 0, comme: comme || "", base: String(e && e.message || e).slice(0, 80) })); }
 };
+
+
+// ---------- repli : lecture directe de la feuille (si la base est indisponible) ----------
+async function valeursEnCache(env, ctx, nom) {
+  const cleCache = new Request("https://cache.interne/donnees/" + encodeURIComponent(nom));
+  try {
+    const m = await caches.default.match(cleCache);
+    if (m) { const o = await m.json(); return JSON.parse(await dechiffrer(env, o.secret, o.kid, "cache|" + nom)); }
+  } catch {}
+  const v = await lireValeurs(env, nom);
+  try {
+    const { secret, kid } = await chiffrer(env, JSON.stringify(v), "cache|" + nom);
+    ctx.waitUntil(caches.default.put(cleCache, new Response(JSON.stringify({ secret, kid }), { headers: { "cache-control": "max-age=" + CACHE_REPLI_S, "content-type": "application/json" } })));
+  } catch {}
+  return v;
+}
+async function lireParRepli(env, ctx, nom, conf, p, o) {
+  const v = await valeursEnCache(env, ctx, nom);
+  if (v.length < 1) throw new Error("Feuille vide");
+  const entetes = v[0].map((h, i) => String(h || "").trim() || "col_" + (i + 1));
+  const cel = (c, n) => { const i = entetes.indexOf(n); return i < 0 ? "" : String(c[i] === undefined ? "" : c[i]).trim(); };
+  const sortie = [];
+  for (let i = 1; i < v.length; i++) {
+    const c = v[i] || []; if (!c.some(x => String(x || "").trim() !== "")) continue;
+    const gk = slug(cel(c, "Groupe")), uk = slug(cel(c, "Unité")), an = conf.annee ? cel(c, conf.annee).slice(0, 20) : "";
+    if (p.acces === "groupe" && gk !== p.gk) continue;                              // même portée que la lecture normale, AVANT toute sortie
+    if (p.acces === "unite" && (gk !== p.gk || uk !== p.uk)) continue;
+    if ((o.an && an !== o.an) || (o.gk && gk !== o.gk) || (o.uk && uk !== o.uk)) continue;
+    const ligne = { rang: i + 1 }; entetes.forEach((h, j) => { if (c[j] !== undefined && c[j] !== "") ligne[h] = c[j]; });
+    if (o.q && !Object.values(ligne).some(x => String(x).toLowerCase().includes(o.q))) continue;
+    sortie.push(ligne);
+  }
+  return { ok: true, feuille: nom, debut: o.debut, total: sortie.length, tronque: false, lignes: sortie.slice(o.debut, o.debut + o.limite), repli: true };
+}
 
 // ---------- vérification légère à l'arrivée d'une personne ----------
 // La date de modification du classeur (Drive, métadonnées seulement) est comparée à celle de la dernière synchronisation :
@@ -357,9 +393,9 @@ const gestionnaire = {
     if (url.pathname === "/donnees/lire") {
       const debut = Math.max(0, parseInt(r.debut, 10) || 0), limite = Math.min(PAGE, Math.max(1, parseInt(r.limite, 10) || PAGE));
       const an = typeof r.an === "string" ? r.an.slice(0, 20) : "", gk = cle(r.gk), uk = cle(r.uk), q = typeof r.q === "string" ? r.q.trim().toLowerCase().slice(0, 60) : "";
+      try {
       const lu = await env.DB.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM journal WHERE email = ?1 AND action IN ('lire','simule') AND ts > ?2").bind(reel, Date.now() - 3600000).first();
-      const aScanner = q ? SCAN_MAX : limite;
-      if (lu.n + aScanner > PLAFOND_HEURE) { await journaliser(env, reel, "refus", nom, 0, comme); return erreur(429, "Plafond de lecture horaire atteint : réessayez plus tard."); }
+      if (lu.n + limite > PLAFOND_HEURE) { await journaliser(env, reel, "refus", nom, 0, comme); return erreur(429, "Plafond de lecture horaire atteint : réessayez plus tard."); }
       let where = " WHERE feuille = ?1" + sc.sql.replace(/gk = \?/, "gk = ?2").replace(/uk = \?/, "uk = ?3"), binds = [nom, ...sc.binds], n = binds.length;
       if (an) { binds.push(an); where += " AND an = ?" + (++n); }
       if (gk) { binds.push(gk); where += " AND gk = ?" + (++n); }
@@ -376,8 +412,15 @@ const gestionnaire = {
         for (const l of results) { const x = await lire(l); if (Object.values(x).some(v => String(v).toLowerCase().includes(q))) trouvees.push(x); }
         correspondances = trouvees.length; lignes = trouvees.slice(debut, debut + limite);
       }
-      await journaliser(env, reel, simule ? "simule" : "lire", nom, nb, comme);
+      await journaliser(env, reel, simule ? "simule" : "lire", nom, lignes.length, comme);   // lignes servies, pas lignes parcourues
       return json(200, { ok: true, feuille: nom, debut, total: q ? correspondances : total, tronque, lignes });
+      } catch (e) {
+        // Repli : la base (D1) refuse ou est en panne (quota du plan gratuit, incident) → lecture directe de la feuille Google par le compte de service,
+        // même portée, même recherche. La feuille est gardée 5 minutes dans le cache gratuit de Cloudflare, CHIFFRÉE (aucune donnée en clair dans le cache).
+        console.warn("REPLI " + String(e && e.message || e).slice(0, 120));
+        try { return json(200, await lireParRepli(env, ctx, nom, conf, p, { debut, limite, an, gk, uk, q })); }
+        catch (e2) { return erreur(503, "Données momentanément indisponibles : réessayez dans un instant."); }
+      }
     }
     return erreur(404, "Adresse inconnue.");
   },
