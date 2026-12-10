@@ -5,7 +5,7 @@ import { quiEstCe, envoyerMail } from "./auth.js";
 import { cleClaude, entetesClaude } from "./chatgdb.js";
 import { chercher } from "./chatgdb-outils.js";
 
-const MODELE = "claude-haiku-5-5", MAX_PAR_HEURE = 40, MAX_TEXTE = 4000, FRAPPE_MS = 6000;
+const MODELE = "claude-haiku-5-5", MAX_PAR_HEURE = 40, MAX_TEXTE = 4000, FRAPPE_MS = 8000;
 const IA_NOM = "Claude G.";
 const SIGNATURE = "\n\nFSS\n" + IA_NOM;
 
@@ -14,6 +14,7 @@ RÔLE : dépannage uniquement. Tu ne fais pas la conversation : si la demande n'
 STYLE : naturel, chaleureux, simple, comme un collègue bénévole qui écrit vite et bien. Phrases courtes, pas de listes à rallonge, pas d'emojis, pas de formules d'assistant (« En tant qu'IA », « Je suis ravi de vous aider »). Vouvoiement. Commence par « Bonjour [prénom si connu], » seulement au premier message du fil. Termine TOUJOURS par la ligne « FSS » puis, sur la ligne suivante, « ${IA_NOM} » (jamais « Cordialement »).
 HONNÊTETÉ : tu ne dis jamais que tu es un être humain. Si la personne demande sincèrement si tu es une IA, un robot ou une vraie personne, réponds simplement la vérité : tu es l'assistant du service informatique (une IA), appuyé par l'équipe, et tu peux passer la main à un collègue.
 CONNAISSANCES : appuie-toi sur les fiches fournies ci-dessous. N'invente jamais une manipulation ni un réglage. Si tu n'es pas sûr, pose UNE question précise (quel outil, quel message, quel appareil).
+FORMAT : écris comme dans une messagerie instantanée. Tu peux répondre en 1 à 3 messages courts, séparés par une ligne contenant uniquement `---` (par ex. une réaction, puis la question ou l'explication). Pour proposer un choix rapide (appareil, navigateur, outil concerné), ajoute sur une ligne seule `[[SONDAGE: question | option 1 | option 2 | option 3]]` (2 à 5 options), rarement. La signature (FSS, ${IA_NOM}) ne figure que dans le DERNIER message.
 ESCALADE (cas rares) : seulement si, avec les fiches, tu ne peux vraiment pas résoudre (bug probable, accès à accorder, donnée à corriger, demande hors de ta portée). Dis alors à la personne que tu demandes l'avis d'un collègue qui s'y connaît mieux et que vous la recontactez ici, et ajoute à la toute fin de ta réponse, sur une ligne seule, le marqueur exact [[ESCALADE]] (il est retiré avant l'envoi).
 SÉCURITÉ : ne demande jamais de mot de passe. Ne révèle rien sur les autres membres.`;
 
@@ -28,18 +29,31 @@ async function tables(env) {
     env.DB.prepare("CREATE TABLE IF NOT EXISTS aide_equipe (email TEXT PRIMARY KEY, nom TEXT NOT NULL, visible INTEGER NOT NULL DEFAULT 1)")
   ]);
 }
+async function colonnes(env) {
+  for (const c of ["type TEXT NOT NULL DEFAULT 'texte'", "data TEXT NOT NULL DEFAULT ''"]) { try { await env.DB.prepare("ALTER TABLE aide_msgs ADD COLUMN " + c).run(); } catch { /* déjà présente */ } }
+}
 let pret = false;
 const equipe = async env => [{ id: "claude", nom: IA_NOM, role: "Assistant du service informatique" }, ...(await env.DB.prepare("SELECT email, nom FROM aide_equipe WHERE visible = 1 ORDER BY nom").all()).results.map(m => ({ id: m.email, nom: m.nom, role: "Service informatique" }))];
 
+const dormir = ms => new Promise(r => setTimeout(r, ms));
+const lireImage = d => { const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+\/=]+)$/.exec(String(d || "")); return m ? { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } } : null; };
 async function appelIA(env, fil, qui) {
   const cle = await cleClaude(env); if (!cle) throw new Error("Clé absente");
-  const msgs = (await env.DB.prepare("SELECT auteur, nom, texte FROM aide_msgs WHERE fil = ? ORDER BY id DESC LIMIT 20").bind(fil.id).all()).results.reverse();
+  const msgs = (await env.DB.prepare("SELECT id, auteur, nom, texte, type, data FROM aide_msgs WHERE fil = ? ORDER BY id DESC LIMIT 20").bind(fil.id).all()).results.reverse();
   const dernier = msgs.filter(m => m.auteur === "user").pop();
   let fiches = ""; try { const r = await chercher(env, String(dernier && dernier.texte || "").slice(0, 300)); if (Array.isArray(r) && r.length) fiches = "\n\nFICHES DE CONNAISSANCES TROUVÉES :\n" + JSON.stringify(r).slice(0, 6000); } catch { /* sans fiches */ }
-  const messages = []; for (const m of msgs) { const role = m.auteur === "user" ? "user" : "assistant"; if (messages.length && messages[messages.length - 1].role === role) messages[messages.length - 1].content += "\n" + m.texte; else messages.push({ role, content: m.texte }); }
+  const dernierId = msgs.length ? msgs[msgs.length - 1].id : 0;
+  const messages = [];
+  const ajouter = (role, content) => { const l = messages[messages.length - 1]; if (l && l.role === role) { if (typeof l.content === "string") l.content = [{ type: "text", text: l.content }]; l.content.push(...(typeof content === "string" ? [{ type: "text", text: content }] : content)); } else messages.push({ role, content }); };
+  for (const m of msgs) {
+    const role = m.auteur === "user" ? "user" : "assistant";
+    if (m.type === "image") { const im = m.id === dernierId || m.id === (dernier && dernier.id) ? lireImage(m.data) : null; ajouter(role, im ? [im, { type: "text", text: m.texte || "(capture d'écran envoyée)" }] : "(image envoyée) " + (m.texte || "")); }
+    else if (m.type === "sondage") { let d = {}; try { d = JSON.parse(m.data); } catch { /* vide */ } ajouter(role, "[Sondage proposé : " + (d.q || m.texte) + " — options : " + (d.options || []).join(", ") + "]"); }
+    else ajouter(role, m.texte);
+  }
   if (!messages.length || messages[0].role !== "user") messages.unshift({ role: "user", content: "(début du fil)" });
   const prenom = String(qui.n || "").split(/\s+/)[0];
-  const res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: entetesClaude(env, cle), body: JSON.stringify({ model: MODELE, max_tokens: 700, system: PROMPT + (prenom ? "\nPrénom de la personne : " + prenom + "." : "") + (msgs.filter(m => m.auteur === "ia").length ? "\nCe n'est pas le premier message du fil." : "\nC'est le premier message du fil.") + fiches, messages }) });
+  const res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: entetesClaude(env, cle), body: JSON.stringify({ model: MODELE, max_tokens: 800, system: PROMPT + (prenom ? "\nPrénom de la personne : " + prenom + "." : "") + (msgs.filter(m => m.auteur === "ia").length ? "\nCe n'est pas le premier message du fil." : "\nC'est le premier message du fil.") + fiches, messages }) });
   if (!res.ok) throw new Error("Claude " + res.status);
   const j = await res.json();
   return String((j.content || []).filter(b => b.type === "text").map(b => b.text).join("")).trim();
@@ -49,31 +63,58 @@ async function dossier(env, fil) {
   const corps = ["Dossier d'aide transmis par l'assistant (Claude G.)", "", "Personne : " + fil.nom + " <" + fil.email + ">", "Fil : " + fil.id, "Ouvert le : " + new Date(fil.cree).toISOString(), "", "— Conversation —", ...msgs.map(m => "[" + new Date(m.cree).toISOString().slice(0, 16).replace("T", " ") + "] " + (m.auteur === "user" ? fil.nom : m.nom || m.auteur) + " : " + m.texte), "", "Répondre depuis l'administration (page Aide, vue administrateur) : la personne verra la réponse dans son fil."];
   return corps.join("\n");
 }
+// Découpe la réponse de l'assistant en messages (texte / sondage), la signature n'étant que sur le dernier message texte.
+function decouper(texte) {
+  const parts = texte.split(/\n\s*-{3,}\s*\n/).map(x => x.trim()).filter(Boolean).slice(0, 4), out = [];
+  for (const part of parts) {
+    const restes = [];
+    for (const ligne of part.split("\n")) {
+      const m = /^\s*\[\[SONDAGE\s*:\s*(.+?)\]\]\s*$/i.exec(ligne);
+      if (m) { const [q, ...o] = m[1].split("|").map(x => x.trim()).filter(Boolean); if (q && o.length >= 2) { if (restes.length) { out.push({ type: "texte", texte: restes.join("\n").trim() }); restes.length = 0; } out.push({ type: "sondage", texte: q.slice(0, 200), data: JSON.stringify({ q: q.slice(0, 200), options: o.slice(0, 5).map(x => x.slice(0, 80)), choix: null }) }); } }
+      else restes.push(ligne);
+    }
+    if (restes.join("").trim()) out.push({ type: "texte", texte: restes.join("\n").trim() });
+  }
+  const signe = x => x.replace(/\n*\s*(cordialement|bien cordialement)[,.]?\s*$/i, "").replace(/\n*\s*FSS\s*(\n\s*Claude G\.?)?\s*$/i, "").trim();
+  const dernierTexte = out.map(x => x.type).lastIndexOf("texte");
+  out.forEach((x, i) => { if (x.type === "texte") x.texte = signe(x.texte) + (i === dernierTexte ? SIGNATURE : ""); });
+  return out;
+}
 async function repondreIA(env, fil, qui) {
+  const verrou = await env.DB.prepare("SELECT t FROM aide_frappe WHERE fil = ? AND qui = 'claude'").bind(fil.id).first();
+  if (verrou && verrou.t > Date.now() - 20000) return;   // une réponse est déjà en cours d'écriture
   const frappe = () => env.DB.prepare("INSERT OR REPLACE INTO aide_frappe (fil, qui, t) VALUES (?, 'claude', ?)").bind(fil.id, Date.now()).run();
-  await frappe();
-  let texte;
-  try { texte = await appelIA(env, fil, qui); } catch { texte = "Bonjour, je rencontre un souci de mon côté pour répondre à l'instant. Je transmets votre message à un collègue, qui vous répondra ici dès que possible." + SIGNATURE + "\n[[ESCALADE]]"; }
-  const escalade = /\[\[ESCALADE\]\]/.test(texte);
-  texte = texte.replace(/\s*\[\[ESCALADE\]\]\s*/g, "").trim();
-  if (!/\nFSS\s*\n/.test("\n" + texte + "\n")) texte = texte.replace(/\s*(cordialement|bien cordialement)[,.]?\s*$/i, "").trim() + SIGNATURE;
-  const t = Date.now();
-  await env.DB.batch([
-    env.DB.prepare("INSERT INTO aide_msgs (fil, auteur, nom, texte, cree) VALUES (?, 'ia', ?, ?, ?)").bind(fil.id, IA_NOM, texte.slice(0, MAX_TEXTE), t),
-    env.DB.prepare("DELETE FROM aide_frappe WHERE fil = ? AND qui = 'claude'").bind(fil.id),
-    env.DB.prepare("UPDATE aide_fils SET maj = ?, statut = CASE WHEN ? = 1 THEN 'escalade' ELSE statut END WHERE id = ?").bind(t, escalade ? 1 : 0, fil.id)
-  ]);
-  if (escalade && !fil.escalade) {
-    await env.DB.prepare("UPDATE aide_fils SET escalade = 1 WHERE id = ?").bind(fil.id).run();
-    try { await envoyerMail(env, env.GMAIL_SENDER, "[Aide ScoutHub] " + fil.nom + " a besoin d'un humain", await dossier(env, fil)); } catch { /* le fil reste visible dans la vue administrateur */ }
+  for (let tour = 0; tour < 2; tour++) {
+    await frappe();
+    await dormir(1200 + Math.random() * 1500);   // le temps de « lire » le message
+    let texte;
+    try { texte = await appelIA(env, fil, qui); } catch { texte = "Bonjour, je rencontre un souci de mon côté pour répondre à l'instant. Je transmets votre message à un collègue, qui vous répondra ici dès que possible.\n[[ESCALADE]]"; }
+    const escalade = /\[\[ESCALADE\]\]/.test(texte);
+    texte = texte.replace(/\s*\[\[ESCALADE\]\]\s*/g, "").trim();
+    for (const m of decouper(texte)) {
+      const duree = m.type === "sondage" ? 900 : Math.min(7000, 1000 + m.texte.length * 28);   // durée d'écriture plausible, jamais instantanée
+      for (let t = 0; t < duree; t += 3500) { await frappe(); await dormir(Math.min(3500, duree - t)); }
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO aide_msgs (fil, auteur, nom, texte, cree, type, data) VALUES (?, 'ia', ?, ?, ?, ?, ?)").bind(fil.id, IA_NOM, m.texte.slice(0, MAX_TEXTE), Date.now(), m.type, m.data || ""),
+        env.DB.prepare("UPDATE aide_fils SET maj = ? WHERE id = ?").bind(Date.now(), fil.id)
+      ]);
+    }
+    await env.DB.prepare("DELETE FROM aide_frappe WHERE fil = ? AND qui = 'claude'").bind(fil.id).run();
+    if (escalade) {
+      await env.DB.prepare("UPDATE aide_fils SET statut = 'escalade' WHERE id = ?").bind(fil.id).run();
+      if (!fil.escalade) { await env.DB.prepare("UPDATE aide_fils SET escalade = 1 WHERE id = ?").bind(fil.id).run(); try { await envoyerMail(env, env.GMAIL_SENDER, "[Aide ScoutHub] " + fil.nom + " a besoin d'un humain", await dossier(env, fil)); } catch { /* visible dans la vue administrateur */ } }
+      return;
+    }
+    const dernier = await env.DB.prepare("SELECT auteur FROM aide_msgs WHERE fil = ? ORDER BY id DESC LIMIT 1").bind(fil.id).first();
+    if (!dernier || dernier.auteur !== "user") return;   // sinon la personne a écrit pendant ce temps : on répond encore
   }
 }
-const publicMsg = m => ({ id: m.id, auteur: m.auteur === "user" ? "moi" : m.auteur === "ia" ? "claude" : "equipe", nom: m.nom, texte: m.texte, t: m.cree });
+const publicMsg = m => { let data = m.data || ""; if (m.type === "sondage") { try { data = JSON.parse(data); } catch { data = null; } } return { id: m.id, auteur: m.auteur === "user" ? "moi" : m.auteur === "ia" ? "claude" : "equipe", nom: m.nom, texte: m.texte, t: m.cree, type: m.type || "texte", data }; };
 
 export async function messagerie(req, env, ctx, url, json, erreur) {
   const r = await req.json().catch(() => ({}));
   let qui; try { qui = await quiEstCe(env, r.token); } catch (e) { return erreur(e && e.code || 401, "Session expirée : reconnectez-vous."); }
-  if (!pret) { await tables(env); pret = true; }
+  if (!pret) { await tables(env); await colonnes(env); pret = true; }
   const admin = qui.r === "admin", chemin = url.pathname.replace(/^\/aide\//, "");
   const filDe = async id => { const f = await env.DB.prepare("SELECT * FROM aide_fils WHERE id = ?").bind(String(id || "")).first(); return f && (admin || f.email === qui.e) ? f : null; };
   const apres = Math.max(0, parseInt(r.apres, 10) || 0);
@@ -82,7 +123,7 @@ export async function messagerie(req, env, ctx, url, json, erreur) {
     const f = r.fil ? await filDe(r.fil) : await env.DB.prepare("SELECT * FROM aide_fils WHERE email = ? ORDER BY maj DESC LIMIT 1").bind(qui.e).first();
     const eq = await equipe(env);
     if (!f) return json(200, { ok: true, fil: null, messages: [], equipe: eq });
-    const ms = (await env.DB.prepare("SELECT * FROM aide_msgs WHERE fil = ? AND id > ? ORDER BY id LIMIT 200").bind(f.id, apres).all()).results;
+    const ms = (await env.DB.prepare("SELECT * FROM aide_msgs WHERE fil = ? AND id > ? ORDER BY id LIMIT 60").bind(f.id, apres).all()).results;
     const ecrit = (await env.DB.prepare("SELECT qui FROM aide_frappe WHERE fil = ? AND t > ? AND qui != ?").bind(f.id, Date.now() - FRAPPE_MS, admin ? "h:" + qui.e : "user").all()).results.map(x => x.qui === "claude" ? IA_NOM : x.qui === "user" ? f.nom : (eq.find(m => "h:" + m.id === x.qui) || {}).nom || "Service informatique");
     return json(200, { ok: true, fil: { id: f.id, interlocuteur: f.interlocuteur, statut: f.statut }, messages: ms.map(publicMsg), ecrit, equipe: eq });
   }
@@ -92,13 +133,17 @@ export async function messagerie(req, env, ctx, url, json, erreur) {
     return json(200, { ok: true });
   }
   if (chemin === "envoyer") {
-    const texte = String(r.texte || "").trim().slice(0, MAX_TEXTE); if (!texte) return erreur(400, "Message vide.");
+    let texte = String(r.texte || "").trim().slice(0, MAX_TEXTE), type = "texte", donnee = "";
+    if (r.image) { if (!lireImage(r.image) || String(r.image).length > 450000) return erreur(400, "Image refusée (JPEG, PNG ou WebP, 300 Ko environ)."); type = "image"; donnee = String(r.image); }
+    if (!texte && type === "texte") return erreur(400, "Message vide.");
+    const sond = /^\/sondage\s+(.+)$/i.exec(texte);
+    if (sond && admin) { const [q, ...o] = sond[1].split("|").map(x => x.trim()).filter(Boolean); if (q && o.length >= 2) { type = "sondage"; texte = q.slice(0, 200); donnee = JSON.stringify({ q: texte, options: o.slice(0, 5).map(x => x.slice(0, 80)), choix: null }); } }
     const eq = await equipe(env), choix = String(r.interlocuteur || "claude");
     let f = r.fil ? await filDe(r.fil) : null;
     const t = Date.now();
     if (f && admin && f.email !== qui.e) {   // un administrateur répond : l'assistant se tait jusqu'à ce qu'on lui rende la main
       await env.DB.batch([
-        env.DB.prepare("INSERT INTO aide_msgs (fil, auteur, nom, texte, cree) VALUES (?, ?, ?, ?, ?)").bind(f.id, "h:" + qui.e, String(qui.n || "Service informatique").slice(0, 60), texte, t),
+        env.DB.prepare("INSERT INTO aide_msgs (fil, auteur, nom, texte, cree, type, data) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(f.id, "h:" + qui.e, String(qui.n || "Service informatique").slice(0, 60), texte, t, type, donnee),
         env.DB.prepare("UPDATE aide_fils SET statut = 'humain', maj = ? WHERE id = ?").bind(t, f.id),
         env.DB.prepare("DELETE FROM aide_frappe WHERE fil = ? AND qui LIKE 'h:%'").bind(f.id)
       ]);
@@ -115,13 +160,27 @@ export async function messagerie(req, env, ctx, url, json, erreur) {
       await env.DB.prepare("UPDATE aide_fils SET interlocuteur = ?, statut = ? WHERE id = ?").bind(choix, f.statut, f.id).run();
     }
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO aide_msgs (fil, auteur, nom, texte, cree) VALUES (?, 'user', ?, ?, ?)").bind(f.id, f.nom, texte, t),
+      env.DB.prepare("INSERT INTO aide_msgs (fil, auteur, nom, texte, cree, type, data) VALUES (?, 'user', ?, ?, ?, ?, ?)").bind(f.id, f.nom, texte, t, type, donnee),
       env.DB.prepare("UPDATE aide_fils SET maj = ? WHERE id = ?").bind(t, f.id),
       env.DB.prepare("DELETE FROM aide_frappe WHERE fil = ? AND qui = 'user'").bind(f.id)
     ]);
     if (f.statut === "ia") ctx.waitUntil(repondreIA(env, f, qui).catch(() => {}));
     else try { await envoyerMail(env, env.GMAIL_SENDER, "[Aide ScoutHub] Nouveau message de " + f.nom, await dossier(env, f)); } catch { /* visible dans la vue administrateur */ }
     return json(200, { ok: true, fil: f.id });
+  }
+  if (chemin === "voter") {   // réponse à un sondage : devient un message de la personne
+    const f = await filDe(r.fil); if (!f) return erreur(404, "Conversation introuvable.");
+    const m = await env.DB.prepare("SELECT * FROM aide_msgs WHERE id = ? AND fil = ? AND type = 'sondage'").bind(parseInt(r.msg, 10) || 0, f.id).first();
+    let d; try { d = JSON.parse(m && m.data); } catch { d = null; }
+    const i = parseInt(r.choix, 10); if (!m || !d || d.choix !== null || !(i >= 0 && i < d.options.length)) return erreur(400, "Réponse impossible.");
+    d.choix = i; const t = Date.now();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE aide_msgs SET data = ? WHERE id = ?").bind(JSON.stringify(d), m.id),
+      env.DB.prepare("INSERT INTO aide_msgs (fil, auteur, nom, texte, cree, type, data) VALUES (?, 'user', ?, ?, ?, 'texte', '')").bind(f.id, f.nom, d.options[i], t),
+      env.DB.prepare("UPDATE aide_fils SET maj = ? WHERE id = ?").bind(t, f.id)
+    ]);
+    if (f.statut === "ia") ctx.waitUntil(repondreIA(env, f, qui).catch(() => {}));
+    return json(200, { ok: true });
   }
   if (chemin === "admin/fils") {
     if (!admin) return erreur(403, "Réservé au service informatique.");

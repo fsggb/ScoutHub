@@ -16,16 +16,24 @@
     <h1>Aide</h1>
     <p class="muted">Une application ne fait pas ce que vous attendez ? Le service informatique de la fédération peut vous aider.</p>
 
-    <section class="panel aide-chat" aria-labelledby="ac">
-      <div class="aide-tete">
-        <h2 id="ac">Écrire au service informatique</h2>
-        <label class="aide-qui">Interlocuteur <select id="aide-qui"><option value="claude">Claude G.</option></select></label>
+    <section class="gc" id="gc" aria-label="Messagerie du service informatique">
+      <aside class="gc-side">
+        <div class="gc-side-tete">Messages</div>
+        <div class="gc-admin" id="aide-admin" hidden></div>
+        <div class="gc-equipe" id="gc-equipe"></div>
+      </aside>
+      <div class="gc-main">
+        <header class="gc-tete"><span class="gc-av" id="gc-av">C</span><div class="gc-ident"><strong id="gc-nom">Claude G.</strong><small id="gc-role">Service informatique</small></div></header>
+        <div class="gc-fil" id="aide-fil" role="log" aria-live="polite"></div>
+        <div class="gc-pj" id="gc-pj" hidden></div>
+        <form class="gc-form" id="aide-form">
+          <input type="file" id="gc-fichier" accept="image/*" hidden>
+          <button type="button" class="gc-ico" id="gc-joindre" title="Joindre une image ou une capture d’écran" aria-label="Joindre une image"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.5z"/></svg></button>
+          <textarea id="aide-texte" rows="1" maxlength="4000" placeholder="Écrire un message…" aria-label="Votre message"></textarea>
+          <button class="gc-envoi" type="submit" id="aide-envoi" title="Envoyer" aria-label="Envoyer"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button>
+        </form>
+        <p class="gc-info">Claude G. est l’assistant du service informatique (une IA) ; il appelle un collègue quand il le faut. Vos messages ne sont lus que par vous et le service informatique.</p>
       </div>
-      <p class="muted aide-info">Claude G. est l’assistant du service informatique (une IA) : il répond aux difficultés d’usage et appelle un collègue quand il le faut. Vos messages ne sont lus que par vous et le service informatique.</p>
-      <div id="aide-admin" class="aide-admin" hidden></div>
-      <div id="aide-fil" class="aide-fil" role="log" aria-live="polite"></div>
-      <div id="aide-ecrit" class="aide-ecrit" hidden></div>
-      <form id="aide-form" class="aide-form"><textarea id="aide-texte" rows="1" maxlength="4000" placeholder="Décrivez votre difficulté (quelle application, que s’est-il passé)…" required></textarea><button class="primary" type="submit" id="aide-envoi">Envoyer</button></form>
     </section>
 
     <section class="panel stack" aria-labelledby="a1">
@@ -46,7 +54,7 @@
 
     <section class="panel stack" aria-labelledby="a3">
       <h2 id="a3">Autre moyen</h2>
-      <p>Vous pouvez aussi écrire à la fédération : <a href="mailto:fsggb@fsggb.fr?subject=Aide%20ScoutHub">fsggb@fsggb.fr</a>.</p>
+      <p>Vous pouvez aussi écrire au service informatique : <a href="mailto:service-informatique@fsggb.fr?subject=Aide%20ScoutHub">service-informatique@fsggb.fr</a>.</p>
     </section>
   </main>
   <script src="config.js"></script>
