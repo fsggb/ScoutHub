@@ -23,4 +23,3 @@ release Figma            storytold/figcraft      figcraft
 release SubstancePainter storytold/texturecraft  texturecraft
 release AfterEffects     storytold/effectcraft   effectcraft
 release ProTools         storytold/soundcraft    soundcraft
-perl    DivinumOfficium   fsggb/DivinumOfficium scripts/generer_site.py
