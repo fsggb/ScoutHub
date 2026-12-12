@@ -18,7 +18,9 @@
   const heure = t => new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
   const jourTxt = t => { const d = new Date(t), a = new Date(), h = new Date(Date.now() - 864e5); return d.toDateString() === a.toDateString() ? "Aujourd’hui" : d.toDateString() === h.toDateString() ? "Hier" : d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }); };
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
-  const avatar = (nom, claude) => el("span", "gc-av" + (claude ? "" : " or"), initiale(nom));
+  const photoDe = nom => { const m = equipe.find(x => x.nom === nom); return m && m.photo || ""; };
+  function photo(a, nom) { const u = photoDe(nom); a.textContent = initiale(nom); if (!u) return a; const im = el("img"); im.src = u; im.alt = ""; im.referrerPolicy = "no-referrer"; im.onerror = () => { im.remove(); a.textContent = initiale(nom); }; a.textContent = ""; a.append(im); return a; }
+  const avatar = (nom, claude) => photo(el("span", "gc-av" + (claude ? "" : " or")), nom);
 
   function ligne(m) {
     const moi = m.auteur === "moi", jour = new Date(m.t).toDateString();
@@ -54,7 +56,7 @@
     });
     entete();
   }
-  function entete() { const m = equipe.find(x => x.id === interlocuteur) || { nom: "Claude G.", role: "Assistant du service informatique" }; $("gc-nom").textContent = filAdmin ? "Conversation" : m.nom; $("gc-role").textContent = filAdmin ? "Vue du service informatique" : m.role; const a = $("gc-av"); a.textContent = initiale(m.nom); a.className = "gc-av" + (m.id === "claude" ? "" : " or"); }
+  function entete() { const m = equipe.find(x => x.id === interlocuteur) || { nom: "Claude G.", role: "Service informatique" }; $("gc-nom").textContent = filAdmin ? "Conversation" : m.nom; $("gc-role").textContent = filAdmin ? "Vue du service informatique" : m.role; const a = $("gc-av"); a.className = "gc-av" + (m.id === "claude" ? "" : " or"); photo(a, m.nom); }
 
   async function lire(forcer) {
     if (enCours) return; enCours = true;
