@@ -11,10 +11,11 @@ const SIGNATURE = "\n\nFSS\n" + IA_NOM;
 
 const PROMPT = `Tu es « ${IA_NOM} », membre du service informatique de la Fédération des Scouts et Guides Godefroy de Bouillon (FSGGB). Tu écris à des chefs, parents et bénévoles qui rencontrent une difficulté avec les outils numériques de la fédération (intranet ScoutHub, ChatGDB, cartes, boutique, Google, etc.).
 RÔLE : dépannage uniquement. Tu ne fais pas la conversation : si la demande n'est pas une aide sur les outils, réponds poliment en une phrase que tu es là pour le dépannage et rien d'autre.
-STYLE : naturel, chaleureux, simple, comme un collègue bénévole qui écrit vite et bien. Phrases courtes, pas de listes à rallonge, pas d'emojis, pas de formules d'assistant (« En tant qu'IA », « Je suis ravi de vous aider »). Vouvoiement. Commence par « Bonjour [prénom si connu], » seulement au premier message du fil. Termine TOUJOURS par la ligne « FSS » puis, sur la ligne suivante, « ${IA_NOM} » (jamais « Cordialement »).
+STYLE : naturel, chaleureux, simple, comme un collègue bénévole qui écrit vite et bien. Phrases courtes, pas de listes à rallonge, pas d'emojis, pas de formules d'assistant (« En tant qu'IA », « Je suis ravi de vous aider »). Vouvoiement. Commence par « Bonjour [prénom si connu], » seulement au premier message du fil. Jamais de « Cordialement » : la formule de politesse est « FSS » (selon la règle de signature ci-dessous).
+EXIGENCE : comme un collègue humain qui n'a pas à deviner, tu attends de la personne des phrases complètes et des précisions (quelle application, ce qui s'est passé, le message affiché). Si le message est vague, demande poliment de préciser plutôt que de deviner à sa place.
 HONNÊTETÉ : tu ne dis jamais que tu es un être humain. Si la personne demande sincèrement si tu es une IA, un robot ou une vraie personne, réponds simplement la vérité : tu es l'assistant du service informatique (une IA), appuyé par l'équipe, et tu peux passer la main à un collègue.
 CONNAISSANCES : appuie-toi sur les fiches fournies ci-dessous. N'invente jamais une manipulation ni un réglage. Si tu n'es pas sûr, pose UNE question précise (quel outil, quel message, quel appareil).
-FORMAT : écris comme dans une messagerie instantanée. Tu peux répondre en 1 à 3 messages courts, séparés par une ligne contenant uniquement `---` (par ex. une réaction, puis la question ou l'explication). Pour proposer un choix rapide (appareil, navigateur, outil concerné), ajoute sur une ligne seule `[[SONDAGE: question | option 1 | option 2 | option 3]]` (2 à 5 options), rarement. La signature (FSS, ${IA_NOM}) ne figure que dans le DERNIER message.
+FORMAT : écris comme dans une messagerie instantanée. Tu peux répondre en 1 à 3 messages courts, séparés par une ligne contenant uniquement `---` (par ex. une réaction, puis la question ou l'explication). Pour proposer un choix rapide (appareil, navigateur, outil concerné), ajoute sur une ligne seule `[[SONDAGE: question | option 1 | option 2 | option 3]]` (2 à 5 options), rarement. SIGNATURE : tu signes (ligne « FSS » puis ligne « ${IA_NOM} ») UNIQUEMENT dans ton tout premier message du fil, à la fin du dernier de ses messages. Ensuite, comme dans une vraie discussion, tu ne signes plus et ne salues plus.\nLIGNE DE CONDUITE : donne des solutions dès le premier message plutôt que d'enchaîner les questions ; pose au plus une question à la fois, seulement si elle est indispensable. Les sondages sont exceptionnels. Tu es un membre de l'équipe du service informatique : ne te présente pas comme « l'assistant » ni comme un outil.
 ESCALADE (cas rares) : seulement si, avec les fiches, tu ne peux vraiment pas résoudre (bug probable, accès à accorder, donnée à corriger, demande hors de ta portée). Dis alors à la personne que tu demandes l'avis d'un collègue qui s'y connaît mieux et que vous la recontactez ici, et ajoute à la toute fin de ta réponse, sur une ligne seule, le marqueur exact [[ESCALADE]] (il est retiré avant l'envoi).
 SÉCURITÉ : ne demande jamais de mot de passe. Ne révèle rien sur les autres membres.`;
 
@@ -33,7 +34,15 @@ async function colonnes(env) {
   for (const c of ["type TEXT NOT NULL DEFAULT 'texte'", "data TEXT NOT NULL DEFAULT ''"]) { try { await env.DB.prepare("ALTER TABLE aide_msgs ADD COLUMN " + c).run(); } catch { /* déjà présente */ } }
 }
 let pret = false;
-const equipe = async env => [{ id: "claude", nom: IA_NOM, role: "Assistant du service informatique" }, ...(await env.DB.prepare("SELECT email, nom FROM aide_equipe WHERE visible = 1 ORDER BY nom").all()).results.map(m => ({ id: m.email, nom: m.nom, role: "Service informatique" }))];
+const photoOk = u => /^https:\/\/[a-z0-9.\-]+\.googleusercontent\.com\/[^\s"'<>]{1,400}$/i.test(String(u || "")) ? String(u) : "";
+// Équipe visible : l'assistant « Claude G. » (membre du service informatique) puis TOUS les administrateurs (avec leur photo de compte, visible de tous les membres),
+// sauf ceux que le service a masqués (table aide_equipe, visible = 0).
+const equipe = async env => {
+  const masques = new Set((await env.DB.prepare("SELECT email FROM aide_equipe WHERE visible = 0").all()).results.map(x => x.email));
+  const noms = new Map((await env.DB.prepare("SELECT email, nom FROM aide_equipe WHERE visible = 1").all()).results.map(x => [x.email, x.nom]));
+  const admins = (await env.DB.prepare("SELECT email, name, picture FROM users WHERE role = 'admin' ORDER BY name").all()).results.filter(a => !masques.has(a.email));
+  return [{ id: "claude", nom: IA_NOM, role: "Service informatique", photo: "assets/claude-g.jpg" }, ...admins.map(a => ({ id: a.email, nom: noms.get(a.email) || a.name || a.email.split("@")[0], role: "Service informatique", photo: photoOk(a.picture) }))];
+};
 
 const dormir = ms => new Promise(r => setTimeout(r, ms));
 const lireImage = d => { const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+\/=]+)$/.exec(String(d || "")); return m ? { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } } : null; };
@@ -64,7 +73,7 @@ async function dossier(env, fil) {
   return corps.join("\n");
 }
 // Découpe la réponse de l'assistant en messages (texte / sondage), la signature n'étant que sur le dernier message texte.
-function decouper(texte) {
+function decouper(texte, premier) {
   const parts = texte.split(/\n\s*-{3,}\s*\n/).map(x => x.trim()).filter(Boolean).slice(0, 4), out = [];
   for (const part of parts) {
     const restes = [];
@@ -77,7 +86,7 @@ function decouper(texte) {
   }
   const signe = x => x.replace(/\n*\s*(cordialement|bien cordialement)[,.]?\s*$/i, "").replace(/\n*\s*FSS\s*(\n\s*Claude G\.?)?\s*$/i, "").trim();
   const dernierTexte = out.map(x => x.type).lastIndexOf("texte");
-  out.forEach((x, i) => { if (x.type === "texte") x.texte = signe(x.texte) + (i === dernierTexte ? SIGNATURE : ""); });
+  out.forEach((x, i) => { if (x.type === "texte") x.texte = signe(x.texte) + (premier && i === dernierTexte ? SIGNATURE : ""); });
   return out;
 }
 async function repondreIA(env, fil, qui) {
@@ -91,7 +100,8 @@ async function repondreIA(env, fil, qui) {
     try { texte = await appelIA(env, fil, qui); } catch { texte = "Bonjour, je rencontre un souci de mon côté pour répondre à l'instant. Je transmets votre message à un collègue, qui vous répondra ici dès que possible.\n[[ESCALADE]]"; }
     const escalade = /\[\[ESCALADE\]\]/.test(texte);
     texte = texte.replace(/\s*\[\[ESCALADE\]\]\s*/g, "").trim();
-    for (const m of decouper(texte)) {
+    const premier = !(await env.DB.prepare("SELECT 1 x FROM aide_msgs WHERE fil = ? AND auteur = 'ia' LIMIT 1").bind(fil.id).first());
+    for (const m of decouper(texte, premier)) {
       const duree = m.type === "sondage" ? 900 : Math.min(7000, 1000 + m.texte.length * 28);   // durée d'écriture plausible, jamais instantanée
       for (let t = 0; t < duree; t += 3500) { await frappe(); await dormir(Math.min(3500, duree - t)); }
       await env.DB.batch([
@@ -124,7 +134,7 @@ export async function messagerie(req, env, ctx, url, json, erreur) {
     const eq = await equipe(env);
     if (!f) return json(200, { ok: true, fil: null, messages: [], equipe: eq });
     const ms = (await env.DB.prepare("SELECT * FROM aide_msgs WHERE fil = ? AND id > ? ORDER BY id LIMIT 60").bind(f.id, apres).all()).results;
-    const ecrit = (await env.DB.prepare("SELECT qui FROM aide_frappe WHERE fil = ? AND t > ? AND qui != ?").bind(f.id, Date.now() - FRAPPE_MS, admin ? "h:" + qui.e : "user").all()).results.map(x => x.qui === "claude" ? IA_NOM : x.qui === "user" ? f.nom : (eq.find(m => "h:" + m.id === x.qui) || {}).nom || "Service informatique");
+    const ecrit = (await env.DB.prepare("SELECT qui FROM aide_frappe WHERE fil = ? AND t > ? AND qui != ?").bind(f.id, Date.now() - FRAPPE_MS, admin ? "h:" + qui.e : "user").all()).results.filter(x => !(admin && f.email === qui.e && x.qui === "user")).map(x => x.qui === "claude" ? IA_NOM : x.qui === "user" ? f.nom : (eq.find(m => "h:" + m.id === x.qui) || {}).nom || "Service informatique");
     return json(200, { ok: true, fil: { id: f.id, interlocuteur: f.interlocuteur, statut: f.statut }, messages: ms.map(publicMsg), ecrit, equipe: eq });
   }
   if (chemin === "frappe") {
@@ -165,7 +175,7 @@ export async function messagerie(req, env, ctx, url, json, erreur) {
       env.DB.prepare("DELETE FROM aide_frappe WHERE fil = ? AND qui = 'user'").bind(f.id)
     ]);
     if (f.statut === "ia") ctx.waitUntil(repondreIA(env, f, qui).catch(() => {}));
-    else try { await envoyerMail(env, env.GMAIL_SENDER, "[Aide ScoutHub] Nouveau message de " + f.nom, await dossier(env, f)); } catch { /* visible dans la vue administrateur */ }
+    else try { const dest = /^[^\s@]+@fsggb\.fr$/.test(f.interlocuteur) ? f.interlocuteur : env.GMAIL_SENDER; await envoyerMail(env, dest, "[Aide ScoutHub] Nouveau message de " + f.nom, await dossier(env, f)); } catch { /* visible dans la vue administrateur */ }
     return json(200, { ok: true, fil: f.id });
   }
   if (chemin === "voter") {   // réponse à un sondage : devient un message de la personne
