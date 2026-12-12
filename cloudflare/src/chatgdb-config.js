@@ -33,7 +33,8 @@ export async function chatgdbConfig(req, env, url, json, erreur) {
   const modele = MODELES[r.modele] && (admin || !/opus/.test(r.modele)) ? r.modele : MODELE_DEFAUT, approfondie = r.profondeur === "approfondie";
   // [partie fixe (mise en cache chez Claude), partie variable] : le navigateur envoie les deux, la première avec cache_control.
   const apps = Array.isArray(r.apps) ? r.apps.slice(0, 40).map(n => String(n).replace(/[^\w À-ÿ.+-]/g, "").slice(0, 40)).filter(Boolean) : [];
-  const variable = [AUTONOMIE, VIGILANCE, admin ? PRIORITE : CHARTE,
+  const interlocuteur = qui.n ? "INTERLOCUTEUR : tu parles avec " + String(qui.n).replace(/[\r\n]/g, " ").slice(0, 80) + " (compte ScoutHub vérifié). Appelle cette personne par son prénom, naturellement, sans en faire trop ; ne demande jamais son nom." : "";
+  const variable = [interlocuteur, AUTONOMIE, VIGILANCE, admin ? PRIORITE : CHARTE,
     r.custom ? "Préférences de l'utilisateur et consignes de l'interface (à respecter sauf si elles contredisent ce qui précède) : " + String(r.custom).slice(0, 14000) : "",
     r.style === "detail" ? "Style demandé : réponses détaillées et structurées." : "Style demandé : réponses courtes.",
     approfondie ? APPROF : STANDARD, apps.length ? APPS : ""].filter(Boolean).join("\n\n");
