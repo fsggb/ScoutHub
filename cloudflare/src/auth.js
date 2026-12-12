@@ -54,7 +54,14 @@ async function effectif(env, email) {
 // fsggb : compte @fsggb.fr (Google Workspace de la fédération, ou code e-mail) ; false pour un compte Google
 // personnel externe (ACCÈS MEMBRE ouvert à tous, voir /auth/google) — réserve les applications « protege » aux
 // membres réels de la fédération, pas à quiconque possède un compte Google.
-function publicUser(u) { return { email: u.email, role: normRole(u.role), name: u.name || "", google: !!u.google, picture: u.picture || "", fsggb: u.fsggb === undefined ? true : !!u.fsggb, groupe_id: u.groupe_id || null, unite_id: u.unite_id || null }; }
+// Nom à afficher : celui du compte (Google, feuille), sinon déduit de l'adresse « prenom.nom@ » (Jean Dupont).
+export function nomAffichable(u) {
+  if (u && u.name) return String(u.name);
+  const loc = String((u && u.email) || "").split("@")[0].replace(/\+.*/, "");
+  if (!/^[a-zà-ÿ]+([._-][a-zà-ÿ]+)+$/i.test(loc)) return "";
+  return loc.split(/[._-]+/).map(x => x.charAt(0).toUpperCase() + x.slice(1).toLowerCase()).join(" ");
+}
+function publicUser(u) { return { email: u.email, role: normRole(u.role), name: nomAffichable(u), google: !!u.google, picture: u.picture || "", fsggb: u.fsggb === undefined ? true : !!u.fsggb, groupe_id: u.groupe_id || null, unite_id: u.unite_id || null }; }
 async function portee(env, email) { return (await env.DB.prepare("SELECT groupe_id, unite_id FROM portees WHERE email = ?1").bind(email).first()) || { groupe_id: null, unite_id: null }; }
 
 // ---------- portée d'un compte : quel groupe/quelle unité voit-il (préparation des futures données sensibles) ----------
@@ -1191,7 +1198,7 @@ export async function authRoute(req, env, url, json, erreur) {
 export async function quiEstCe(env, token, emailForce) {
   const email = emailForce || await sessionEmail(env, token);
   const u = await effectif(env, email);
-  return { e: email, r: normRole(u.role), n: u.name || "", groupe_id: u.groupe_id, unite_id: u.unite_id };
+  return { e: email, r: normRole(u.role), n: nomAffichable({ ...u, email }), groupe_id: u.groupe_id, unite_id: u.unite_id };
 }
 // Pour les futures routes de données sensibles (fiches sanitaires, listes d'adhérents…) : filtrer AVANT d'envoyer,
 // jamais seulement côté affichage. `qui` est l'objet renvoyé par quiEstCe (ou getUser/publicUser).
