@@ -84,7 +84,8 @@ function decouper(texte, premier) {
     }
     if (restes.join("").trim()) out.push({ type: "texte", texte: restes.join("\n").trim() });
   }
-  const signe = x => x.replace(/\n*\s*(cordialement|bien cordialement)[,.]?\s*$/i, "").replace(/\n*\s*FSS\s*(\n\s*Claude G\.?)?\s*$/i, "").trim();
+  const signe = x => x.replace(/\n*\s*(cordialement|bien cordialement)[,.]?\s*$/i, "").trim().replace(/(?:\s*(?:cordialement|bien cordialement)[,.]?|\s*FSS\b[,.]?|\s*Claude G\.?)+\s*$/i, "").trim();
+  for (let i = out.length - 1; i >= 0; i--) if (out[i].type === "texte" && !signe(out[i].texte)) out.splice(i, 1);   // jamais de message vide ou réduit à une signature
   const dernierTexte = out.map(x => x.type).lastIndexOf("texte");
   out.forEach((x, i) => { if (x.type === "texte") x.texte = signe(x.texte) + (premier && i === dernierTexte ? SIGNATURE : ""); });
   return out;
@@ -98,6 +99,11 @@ async function repondreIA(env, fil, qui) {
     await dormir(1200 + Math.random() * 1500);   // le temps de « lire » le message
     let texte;
     try { texte = await appelIA(env, fil, qui); } catch { texte = "Bonjour, je rencontre un souci de mon côté pour répondre à l'instant. Je transmets votre message à un collègue, qui vous répondra ici dès que possible.\n[[ESCALADE]]"; }
+    // Réponse vide (le modèle n'a produit que des appels d'outils) : on réessaie une fois, sinon on passe la main à un collègue.
+    if (!texte.replace(/\[\[ESCALADE\]\]/g, "").replace(/\s*FSS\s*(Claude G\.?)?\s*$/i, "").trim()) {
+      try { texte = await appelIA(env, fil, qui); } catch { texte = ""; }
+      if (!texte.replace(/\[\[ESCALADE\]\]/g, "").replace(/\s*FSS\s*(Claude G\.?)?\s*$/i, "").trim()) texte = "Je ne veux pas vous répondre à côté : je demande à un collègue de regarder votre message, et il vous répondra ici.\n[[ESCALADE]]";
+    }
     const escalade = /\[\[ESCALADE\]\]/.test(texte);
     texte = texte.replace(/\s*\[\[ESCALADE\]\]\s*/g, "").trim();
     const premier = !(await env.DB.prepare("SELECT 1 x FROM aide_msgs WHERE fil = ? AND auteur = 'ia' LIMIT 1").bind(fil.id).first());
