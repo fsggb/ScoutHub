@@ -104,3 +104,29 @@
 .rg-fx.replie .rg-fx-liste,.rg-fx.replie .rg-fx-rech{display:none}
 button.rg-doc{border:0;background:transparent;font:inherit;cursor:pointer;padding:0}button.rg-doc.occupe{opacity:.5}
 @media print{.rg-docs{display:none!important}}
+
+/* Colonne des cases à cocher : juste la largeur de la case */
+.rg-table th.rg-col-cb,.rg-table td.rg-col-cb{min-width:0;width:34px;max-width:34px;padding:0 6px;text-align:center}
+/* Pièces de la fiche : toujours sur une seule ligne (réduites sur téléphone) */
+.rg-docs{flex-wrap:nowrap;gap:6px;justify-content:flex-start}
+.rg-doc{flex:1 1 0;min-width:0;max-width:104px;width:auto;font-size:13px}
+@media (max-width:520px){.rg-doc{font-size:11.5px;gap:5px}.rg-doc-rond{width:40px;height:40px}.rg-doc-rond svg{width:20px;height:20px}}
+
+/* Ouverture d'une fiche (ordinateur) : la liste glisse à la place des filtres, réduite aux noms ; la fiche prend la place de la liste. */
+@media screen and (min-width:821px){
+  .rg-corps.avec-detail{grid-template-columns:var(--lateral) 10px minmax(0,1fr)}
+  .rg-corps.avec-detail .rg-lateral,.rg-corps.avec-detail .rg-poignee{display:none}
+  .rg-corps.avec-detail .rg-liste{display:flex;grid-column:1;grid-row:1;animation:rg-glisse .32s cubic-bezier(.2,.7,.2,1)}
+  .rg-corps.avec-detail .rg-detail{grid-column:3;grid-row:1;animation:rg-entre .32s .05s cubic-bezier(.2,.7,.2,1) backwards}
+  .rg-corps.avec-detail .rg-outils>:not(.rg-recherche),.rg-corps.avec-detail .rg-actifs,.rg-corps.avec-detail .rg-note,.rg-corps.avec-detail .rg-pager,.rg-corps.avec-detail .rg-table thead{display:none}
+  .rg-corps.avec-detail .rg-recherche{min-width:0;max-width:none;width:100%}
+  .rg-corps.avec-detail .rg-table{table-layout:fixed}
+  .rg-corps.avec-detail .rg-table .rg-col-cb,.rg-corps.avec-detail .rg-table td:nth-child(n+4){display:none}
+  .rg-corps.avec-detail .rg-table td{min-width:0;max-width:none;padding:9px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+  .rg-corps.avec-detail .rg-table td:nth-child(2){width:50%;padding-left:12px}
+  .rg-corps.avec-detail .rg-table td:nth-child(3){width:50%;font-weight:700;color:#000761}
+  .rg-corps.avec-detail .rg-table td.rg-nom{font-weight:700}
+}
+@keyframes rg-glisse{from{transform:translateX(calc(100% + 24px));opacity:.35}to{transform:none;opacity:1}}
+@keyframes rg-entre{from{transform:translateX(28px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.rg-corps.avec-detail .rg-liste,.rg-corps.avec-detail .rg-detail{animation:none!important}}

@@ -270,6 +270,7 @@
     const carte = construireCarte(l);
     d.append(carte); d.hidden = false; $("rg-corps").classList.add("avec-detail");
     $("rg-table").querySelectorAll("tbody tr").forEach((t, k) => t.classList.toggle("sel", k === i));
+    { const t = $("rg-table").tBodies[0].rows[i]; if (t && t.scrollIntoView) t.scrollIntoView({ block: "nearest" }); }
     d.scrollTop = 0;
   }
   addEventListener("keydown", e => { if (idx < 0 || e.target.closest("input,select,textarea")) return; if (e.key === "Escape") fermerFiche(); else if (e.key === "ArrowLeft") ouvrirFiche(idx - 1); else if (e.key === "ArrowRight") ouvrirFiche(idx + 1); });
