@@ -610,3 +610,20 @@ main.aide-pleine{box-sizing:border-box}
 .aide-pleine .gc-tete{display:none}
 @media (max-width:760px){.aide-pleine .gc-tete{display:flex;padding:4px 8px;border-bottom:1px solid #e8eaf4}.aide-pleine .gc-ident,.aide-pleine .gc-tete .gc-av{display:none}}
 @media (min-width:880px){.aide-pleine .gc{height:calc(100dvh - 92px)!important}}
+
+/* Conversation recentrée : colonne de lecture de largeur raisonnable, les bulles des deux côtés restent proches l'une de l'autre */
+.aide-pleine .gc-fil{padding-left:max(18px,calc((100% - 760px)/2));padding-right:max(18px,calc((100% - 760px)/2))}
+.aide-pleine .gc-form,.aide-pleine .gc-pj{margin-left:max(0px,calc((100% - 800px)/2));margin-right:max(0px,calc((100% - 800px)/2))}
+.aide-pleine .gc-corps{max-width:min(82%,620px)}
+.gc-personne.actif+.gc-titre{margin-top:6px}
+/* Fiche de contact */
+.gc-contact{border:0;border-radius:20px;padding:26px 28px 22px;width:min(340px,92vw);text-align:center;box-shadow:0 20px 60px #0004;position:relative;font-family:Roboto,"Segoe UI",system-ui,sans-serif}
+.gc-contact::backdrop{background:#0b0f3a66;backdrop-filter:blur(2px)}
+.gc-contact .gc-av.grand{width:84px;height:84px;font-size:32px;margin:0 auto 10px}
+.gc-c-nom{display:block;font-size:19px;color:var(--navy);font-weight:600}.gc-c-role{display:block;color:#5d6075;font-size:13px;margin:2px 0 12px}
+.gc-c-mail{display:block;color:var(--navy);font-size:15px;word-break:break-all;margin-bottom:16px}
+.gc-c-actions{display:grid;gap:8px}
+.gc-c-btn{display:block;width:100%;border:1px solid #cfd2ee;background:#f7f8fe;color:var(--navy);border-radius:22px;padding:10px 14px;font:inherit;font-size:14px;cursor:pointer;text-decoration:none}.gc-c-btn:hover{background:#eceef9}
+.gc-c-btn.primaire{background:var(--navy);color:#fff;border-color:var(--navy)}.gc-c-btn.primaire:hover{background:var(--navy-soft)}
+.gc-c-x{position:absolute;right:10px;top:8px;border:0;background:transparent;font-size:26px;line-height:1;color:#7a7d90;cursor:pointer;width:34px;height:34px;border-radius:50%}.gc-c-x:hover{background:#eef0f8}
+@media (max-width:760px){.aide-pleine .gc-fil{padding-left:12px;padding-right:12px}.aide-pleine .gc-form,.aide-pleine .gc-pj{margin-left:0;margin-right:0}}

@@ -44,7 +44,7 @@ const equipe = async env => {
   const masques = new Set((await env.DB.prepare("SELECT email FROM aide_equipe WHERE visible = 0").all()).results.map(x => x.email));
   const noms = new Map((await env.DB.prepare("SELECT email, nom FROM aide_equipe WHERE visible = 1").all()).results.map(x => [x.email, x.nom]));
   const admins = (await env.DB.prepare("SELECT email, name, picture FROM users WHERE role = 'admin' ORDER BY name").all()).results.filter(a => !masques.has(a.email));
-  return [{ id: "claude", nom: IA_NOM, role: "Service informatique", photo: "assets/claude-g.jpg" }, ...admins.map(a => ({ id: a.email, nom: noms.get(a.email) || a.name || a.email.split("@")[0], role: "Service informatique", photo: photoOk(a.picture) }))];
+  return [{ id: "claude", nom: IA_NOM, role: "Service informatique", photo: "assets/claude-g.jpg", mail: "service-informatique@fsggb.fr" }, ...admins.map(a => ({ id: a.email, nom: noms.get(a.email) || a.name || a.email.split("@")[0], role: "Service informatique", photo: photoOk(a.picture), mail: a.email }))];
 };
 
 const dormir = ms => new Promise(r => setTimeout(r, ms));
@@ -160,7 +160,7 @@ export async function messagerie(req, env, ctx, url, json, erreur) {
 
   if (chemin === "lire") {   // mon fil (le plus récent ouvert) + messages après `apres` + qui écrit
     const f = r.fil ? await filDe(r.fil) : await env.DB.prepare("SELECT * FROM aide_fils WHERE email = ? ORDER BY maj DESC LIMIT 1").bind(qui.e).first();
-    const eq = admin ? await equipe(env) : (await equipe(env)).slice(0, 1);   // un membre ne choisit pas son interlocuteur : c'est Claude G. qui répond
+    const eq = await equipe(env);   // un membre voit l'équipe (adresses de contact) mais ne choisit pas son interlocuteur : c'est Claude G. qui répond
     if (!f) return json(200, { ok: true, fil: null, messages: [], equipe: eq });
     const photos = {}; for (const u of (await env.DB.prepare("SELECT email, picture FROM users WHERE email = ? OR role = 'admin'").bind(f.email).all()).results) photos[u.email] = photoOk(u.picture);
     const ms = (await env.DB.prepare("SELECT * FROM aide_msgs WHERE fil = ? AND id > ? ORDER BY id LIMIT 60").bind(f.id, apres).all()).results;
