@@ -230,9 +230,23 @@
     const carte = el("div", { className: "rg-carte" });
     carte.append(el("div", { className: "rg-id" }, el("span", { className: "rg-rond", textContent: ini || "?" }), el("div", {}, el("h2", { textContent: nomComplet }), el("p", { textContent: sous }))));
     const badges = champs.filter(c => BADGES.test(c)); if (badges.length) carte.append(el("div", { className: "rg-badges" }, ...badges.map(c => el("span", { className: "rg-badge" + (/^(oui|ok|pay|reçu|recu|valid)/i.test(String(l[c])) ? " ok" : ""), textContent: c + " : " + l[c] }))));
+    // Documents rangés dans le Drive (la feuille donne leur chemin) : ouverts par le serveur, seulement si la fiche est dans la portée de la personne.
+    const COLS_DOC = /^(fiche sanitaire|bulletin|4 volets|autorisation des photos|autorisation photo|fiche encadrement)$/i;
+    const docsDrive = champs.filter(c => COLS_DOC.test(c) && /^INSCRIPTIONS_ADHERENT_GDB\//.test(String(l[c])));
+    async function ouvrirDocument(c, bouton) {
+      if (bouton.classList.contains("occupe")) return; bouton.classList.add("occupe");
+      const w = window.open("", "_blank"); if (w) w.document.write("<p style='font:16px sans-serif;padding:24px'>Ouverture du document…</p>");
+      try {
+        const rep = await fetch(API + "/donnees/document", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: Hub.token, comme: (typeof Hub.simule === "function" ? Hub.simule() : "") || undefined, feuille, rang: l.rang, colonne: c }), cache: "no-store" });
+        if (!rep.ok) { let m = "Document indisponible."; try { m = (await rep.json()).error.message || m; } catch {} throw new Error(m); }
+        const url = URL.createObjectURL(await rep.blob()); if (w) w.location.href = url; else location.href = url;
+        setTimeout(() => URL.revokeObjectURL(url), 10 * 60e3);
+      } catch (e) { if (w) w.close(); alert(e.message); } finally { bouton.classList.remove("occupe"); }
+    }
     const docs = champs.filter(c => estLien(l[c]));
+    if (docsDrive.length) carte.append(el("div", { className: "rg-docs" }, ...docsDrive.map(c => { const b = el("button", { type: "button", className: "rg-doc", title: "Ouvrir : " + c }); b.innerHTML = '<span class="rg-doc-rond">' + iconeDoc(c) + '</span><span></span>'; b.lastChild.textContent = c; b.onclick = () => ouvrirDocument(c, b); return b; })));
     if (docs.length) carte.append(el("div", { className: "rg-docs" }, ...docs.map(c => { const a = el("a", { className: "rg-doc", href: String(l[c]), target: "_blank", rel: "noopener noreferrer", title: String(c) }); a.innerHTML = '<span class="rg-doc-rond">' + iconeDoc(c) + '</span>'; a.append(el("span", { textContent: c.replace(/^url\s+/i, "") })); return a; })));
-    const restants = champs.filter(c => !estLien(l[c]) && !BADGES.test(c)), vus = new Set();
+    const restants = champs.filter(c => !estLien(l[c]) && !BADGES.test(c) && !docsDrive.includes(c)), vus = new Set();
     for (const [nom, re] of [...GROUPES, ["Autres informations", /./]]) {
       const cs = restants.filter(c => !vus.has(c) && re.test(c)); if (!cs.length) continue; cs.forEach(c => vus.add(c));
       const dl = el("dl", { className: "rg-champs" }); cs.forEach(c => dl.append(el("dt", { textContent: c }), el("dd", { textContent: String(l[c]) })));

@@ -2,7 +2,7 @@
   "use strict";
   { const connu = Hub.cachedUser(); if (connu) { Hub.renderBar(connu, "Aide"); Hub.renderTabs("", connu); Hub.montrerMain(); } }
   const user = await Hub.requireUser(); if (!user) return;
-  Hub.renderBar(user, "Aide"); Hub.renderTabs("", user);
+  Hub.renderBar(user, "Aide"); Hub.renderTabs("aide", user);
 
   // Messagerie d'aide (présentation inspirée de Google Chat). API : Worker scouthub, jeton de session dans le corps.
   const API = window.SCOUTHUB_CHAT_API, $ = id => document.getElementById(id);
@@ -27,7 +27,7 @@
     dernierBulle = { auteur: m.auteur, nom: m.nom, t: m.t };
     const l = el("div", "gc-ligne" + (moi ? " moi" : "") + (suite ? " suite" : "")); l.dataset.id = m.id;
     if (!moi) l.append(avatar(m.nom, m.auteur === "claude"));
-    const corps = el("div", "gc-corps"); if (!moi) corps.append(el("span", "gc-nom", m.nom || "Service informatique"));
+    const corps = el("div", "gc-corps"); if (!moi && m.auteur !== "claude") corps.append(el("span", "gc-nom", m.nom || "Service informatique"));
     if (m.type === "image" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(m.data || "")) {
       const b = el("div", "gc-bulle imag"); const im = el("img", "gc-img"); im.src = m.data; im.alt = "Image envoyée"; im.onclick = () => window.open(m.data, "_blank", "noopener"); b.append(im); corps.append(b);
       if (m.texte) corps.append(el("div", "gc-bulle", m.texte));
