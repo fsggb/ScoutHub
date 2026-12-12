@@ -12,18 +12,16 @@
 </head>
 <body>
   <header class="topbar" id="bar"></header>
-  <main class="shell" id="main" hidden>
-    <h1>Aide</h1>
-    <p class="muted">Une application ne fait pas ce que vous attendez ? Le service informatique de la fédération peut vous aider.</p>
+  <main class="shell aide-pleine" id="main" hidden>
 
     <section class="gc" id="gc" aria-label="Messagerie du service informatique">
       <aside class="gc-side">
-        <div class="gc-side-tete">Messages</div>
+        <div class="gc-side-tete">Discussions</div>
         <div class="gc-admin" id="aide-admin" hidden></div>
         <div class="gc-equipe" id="gc-equipe"></div>
       </aside>
       <div class="gc-main">
-        <header class="gc-tete"><span class="gc-av" id="gc-av">C</span><div class="gc-ident"><strong id="gc-nom">Claude G.</strong><small id="gc-role">Service informatique</small></div></header>
+        <header class="gc-tete"><button type="button" class="gc-retour" id="gc-retour" aria-label="Retour aux discussions" title="Retour"><svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z"/></svg></button><span class="gc-av" id="gc-av">C</span><div class="gc-ident"><strong id="gc-nom">Claude G.</strong><small id="gc-role">Service informatique</small></div></header>
         <div class="gc-fil" id="aide-fil" role="log" aria-live="polite"></div>
         <div class="gc-pj" id="gc-pj" hidden></div>
         <form class="gc-form" id="aide-form">
@@ -32,14 +30,10 @@
           <textarea id="aide-texte" rows="1" maxlength="4000" placeholder="Écrire un message…" aria-label="Votre message"></textarea>
           <button class="gc-envoi" type="submit" id="aide-envoi" title="Envoyer" aria-label="Envoyer"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button>
         </form>
-        <p class="gc-info">Vos messages ne sont lus que par vous et le service informatique.</p>
+        <p class="gc-info">Vos messages ne sont lus que par vous et le service informatique · <a href="mailto:service-informatique@fsggb.fr?subject=Aide%20ScoutHub">service-informatique@fsggb.fr</a></p>
       </div>
     </section>
 
-    <section class="panel stack" aria-labelledby="a2">
-      <h2 id="a2">Pour être aidé plus vite</h2>
-      <p>Indiquez l’application, ce que vous essayiez de faire et le message affiché ; joignez une capture d’écran si possible. Vous pouvez aussi écrire à <a href="mailto:service-informatique@fsggb.fr?subject=Aide%20ScoutHub">service-informatique@fsggb.fr</a>.</p>
-    </section>
   </main>
   <script src="config.js"></script>
   <script src="common.js"></script>
