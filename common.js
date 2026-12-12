@@ -141,10 +141,11 @@
       location.replace(ROOT.href + "index.html?next=" + encodeURIComponent(rel + location.search));
     },
 
-    async logout() {
-      if (!confirm("Se déconnecter de ScoutHub ?")) return;
+    // choisir = « Changer de compte » : pas de confirmation, et la page de connexion ouvre directement le choix du compte Google.
+    async logout(choisir) {
+      if (choisir !== true && !confirm("Se déconnecter de ScoutHub ?")) return;
       try { if (store.get()) await Hub.call("logout"); } catch {}
-      store.set(null); location.replace(ROOT.href + "index.html");
+      store.set(null); location.replace(ROOT.href + "index.html" + (choisir === true ? "?choisir=1" : ""));
     },
 
     // Pages réservées (documentation/inscriptions/compte/administration/aide) : <main id="main" hidden> dans le
@@ -193,11 +194,17 @@
       items.push({ id: "aide", label: "Aide", href: "aide.html", icon: Hub.ICONS.aide });
       items.push({ id: "compte", label: "Mon compte", href: "compte.html", icon: Hub.ICONS.compte });
       if (user.role === "admin") items.push({ id: "administration", label: "Administration", href: "admin.html", icon: Hub.ICONS.administration });
-      items.push({ id: "deconnexion", label: "Se déconnecter", onClick: () => Hub.logout(), icon: Hub.ICONS.deconnexion });
       return items;
     },
 
     // En-tête façon ancien intranet : menu ☰ (tiroir), logo, titre de page, recherche, actualiser.
+    // Encadré « accès partagé » (accueil et Mon compte) : qui partage, jusqu'à quand.
+    noticePartage(user) {
+      if (!user || !user.partage) return null;
+      const d = document.createElement("div"); d.className = "notice-partage"; d.setAttribute("role", "note");
+      d.textContent = "Accès partagé : vous utilisez l’accès de « " + user.partage.par + " »" + (user.partage.expire ? ", valable jusqu’au " + user.partage.expire : ", sans date de fin") + ". Vous ne pouvez pas le repartager.";
+      return d;
+    },
     renderBar(user, titre) {
       const bar = $("bar"); if (!bar) return;
       bar.textContent = "";
@@ -325,7 +332,7 @@
       const lien = (txt, href, icone) => { const a = el("a", { className: "pop-item", href }); a.innerHTML = icone; a.append(el("span", { textContent: txt })); return a; };
       const bouton = (txt, fn, icone, cls) => { const b = el("button", { type: "button", className: "pop-item " + (cls || "") }); b.innerHTML = icone; b.append(el("span", { textContent: txt })); b.onclick = () => { Hub._fermerPop(); fn(); }; return b; };
       p.append(lien("Mon compte et réglages", "compte.html", Hub.ICONS.compte),
-        bouton("Changer de compte", () => Hub.logout(), '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-4 4"/><path d="M3 7h18"/><path d="M7 21l-4-4 4-4"/><path d="M21 17H3"/></svg>', ""), bouton("Se déconnecter", () => Hub.logout(), Hub.ICONS.deconnexion, "pop-danger"));
+        bouton("Changer de compte", () => Hub.logout(true), '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-4 4"/><path d="M3 7h18"/><path d="M7 21l-4-4 4-4"/><path d="M21 17H3"/></svg>', ""), bouton("Se déconnecter", () => Hub.logout(), Hub.ICONS.deconnexion, "pop-danger"));
     },
     // Liste des outils pour le menu des 9 points : le modèle du portail s'il est chargé, sinon la copie gardée, sinon le serveur (le menu ne
     // dépend donc plus d'une visite préalable de la page Outils).

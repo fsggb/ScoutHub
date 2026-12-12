@@ -41,13 +41,21 @@
     if (sel.an) ajouter(sel.an, { an: sel.an, gk: "", uk: "" });
     if (sel.gk) ajouter(nomGroupe(sel.gk), { an: sel.an, gk: sel.gk, uk: "" });
     if (sel.uk) ajouter(nomUnite(sel.gk, sel.uk), { an: sel.an, gk: sel.gk, uk: sel.uk });
+    if (idx >= 0 && courantes[idx]) {   // fiche ouverte : le maillon précédent ramène à la liste, le dernier est la personne
+      items[items.length - 1].onClick = retour;
+      items.push({ label: nomFiche(courantes[idx]) });
+    }
     const dernier = items[items.length - 1]; delete dernier.onClick; delete dernier.href;
     Hub.renderFil(items, { rafraichir: () => recharger(), haut: vide ? { href: "inscriptions.html" } : undefined });
   }
-  const etat = () => ({ rg: 1, sel: { ...sel } });
+  const etat = () => ({ rg: 1, sel: { ...sel }, fiche: idx >= 0 ? idx : undefined });
   function pousser() { try { history.pushState(etat(), ""); } catch {} }
   addEventListener("popstate", e => {
     const st = e.state && e.state.rg ? e.state : { sel: { an: "", gk: "", uk: "" } };
+    const memeSel = JSON.stringify(st.sel) === JSON.stringify(sel);
+    if (memeSel && st.fiche === undefined && idx >= 0) { fermerFiche(); return; }          // ← : de la fiche à la liste (pas à la page précédente)
+    if (memeSel && st.fiche !== undefined && idx < 0 && courantes[st.fiche]) { ouvrirFiche(st.fiche, true); return; }   // → : on rouvre la fiche
+    if (idx >= 0) fermerFiche();
     restaure = true; sel = { ...st.sel }; debut = 0; dessiner(); lister(); fil(); restaure = false;
   });
 
@@ -80,7 +88,7 @@
   const tri = (a, b) => a.localeCompare(b, "fr");
   const nbAn = () => new Set(arbre.map(r => r.an).filter(Boolean)).size, nbGr = () => new Set(arbre.map(r => r.gk)).size, nbUn = () => new Set(arbre.map(r => r.gk + "|" + r.uk)).size;
   const avec = (niv, v) => { const o = { ...sel, [niv]: v }; if (niv === "gk") o.uk = ""; return o; };
-  const choisir = s => { sel = s; debut = 0; dessiner(); lister(); fil(); if (!restaure) pousser(); };
+  const choisir = s => { if (idx >= 0) fermerFiche(); sel = s; debut = 0; dessiner(); lister(); fil(); if (!restaure) pousser(); };
   // Panneau inutile (donc caché) quand il n'y a rien à choisir : une seule année, un seul groupe, une seule unité.
   function adapter() { const utile = nbAn() > 1 || nbGr() > 1 || nbUn() > 1; $("rg-lateral").hidden = !utile; $("rg-poignee").hidden = !utile; $("rg-corps").classList.toggle("sans-panneau", !utile); }
   // Lignes compatibles avec les AUTRES filtres : les effectifs de chaque liste restent exacts quand on filtre.
@@ -101,7 +109,7 @@
     const boite = el("div", { className: "rg-fx-liste", role: "listbox" }); sec.append(boite);
     const ligne = (v, lib, n, tag) => { const choisi = (sel[niv] || "") === v;
       const b = el("button", { type: "button", className: "rg-fx-ligne" + (choisi ? " choisi" : ""), onclick: () => choisir(avec(niv, choisi ? "" : v)) });
-      b.setAttribute("role", "option"); b.setAttribute("aria-selected", String(choisi));
+      b.title = lib; b.setAttribute("role", "option"); b.setAttribute("aria-selected", String(choisi));
       b.append(el("span", { className: "rg-fx-coche", textContent: choisi ? "✓" : "" }), el("span", { className: "rg-fx-lib", textContent: lib }), ...(tag ? [el("span", { className: "rg-tag", textContent: tag })] : []), el("span", { className: "rg-fx-n", textContent: n.toLocaleString("fr-FR") })); return b; };
     function remplir() {
       boite.textContent = ""; const f = norm(recherches[niv] || "");
@@ -217,9 +225,32 @@
   const ICONES = { fichier: SVG('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/>'), sante: SVG('<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/><path d="M3.2 12H8l2-3 3 6 2-3h4.8"/>'), photo: SVG('<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>'), volets: SVG('<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>'), lien: SVG('<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'), badge: SVG('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M15 8h2"/><path d="M15 12h2"/><path d="M7 16h10"/>'), imprimer: SVG('<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>') };
   const iconeDoc = c => /sanitaire/i.test(c) ? ICONES.sante : /photo/i.test(c) ? ICONES.photo : /volet/i.test(c) ? ICONES.volets : /encadrement/i.test(c) ? ICONES.badge : /inscription|url/i.test(c) ? ICONES.lien : ICONES.fichier;
   const estLien = v => /^https:\/\/[^\s"'<>]{4,600}$/.test(String(v));
-  const GROUPES = [["Identité", /^(nom|pr[ée]nom|prenom|date de naissance|lieu de naissance|commune de naissance|sexe|nom enfant|prénom enfant|nom du responsable|nom responsable|prénom de l'enfant)/i], ["Contact", /(adresse|mail|t[ée]l[ée]?phone|^tel)/i], ["Inscription", /(groupe|unit[ée]|ann?[ée]e?|^date|paiement|assurance|routier|chef|renouvellement|montant|camp|type|moyen|transport|r[ôo]le|doublon)/i]];
+  const GROUPES = [["Identité", /^(nom|pr[ée]nom|prenom|date de naissance|lieu de naissance|commune de naissance|sexe|nom enfant|prénom enfant|prénom de l'enfant)/i], ["Responsable et contact", /(responsable|adresse|mail|t[ée]l[ée]?phone|^tel)/i], ["Inscription", /(groupe|unit[ée]|ann?[ée]e?|^date|paiement|assurance|routier|chef|renouvellement|montant|camp|type|moyen|transport|r[ôo]le|doublon)/i]];
   const BADGES = /^(paiement|assurance)$/i;
-  function fermerFiche() { idx = -1; $("rg-detail").hidden = true; $("rg-corps").classList.remove("avec-detail"); $("rg-table").querySelectorAll("tbody tr.sel").forEach(t => t.classList.remove("sel")); $("rg-detail").textContent = ""; }
+  const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  function dateFr(v) {
+    const s = String(v).trim(); let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s), j, mo, a;
+    if (m) { a = +m[1]; mo = +m[2]; j = +m[3]; } else if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s))) { j = +m[1]; mo = +m[2]; a = +m[3]; } else return null;
+    if (mo < 1 || mo > 12 || j < 1 || j > 31) return null;
+    return { texte: j + (j === 1 ? "er" : "") + " " + MOIS[mo - 1] + " " + a, d: new Date(a, mo - 1, j) };
+  }
+  function telFr(v) {   // +330762976296 -> +33 7 62 97 62 96
+    let t = String(v).replace(/[^\d+]/g, ""); if (/^\+330/.test(t)) t = "+33" + t.slice(4); else if (/^0\d{9}$/.test(t)) t = "+33" + t.slice(1);
+    const m = /^\+33(\d)(\d\d)(\d\d)(\d\d)(\d\d)$/.exec(t); return { lien: t, texte: m ? "+33 " + m.slice(1).join(" ") : String(v).trim() };
+  }
+  // Une valeur lisible : dates en français (avec l'âge pour une naissance), téléphones et courriels cliquables.
+  function valeur(c, v) {
+    const dd = el("dd"), t = String(v).trim();
+    if (/@/.test(t) && /mail/i.test(c) && !/\s/.test(t)) { dd.append(el("a", { href: "mailto:" + t, textContent: t })); return dd; }
+    if (/(^tel|t[ée]l[ée]?phone)/i.test(c) && /^[+\d][\d\s.+()-]{7,}$/.test(t)) { const x = telFr(t); dd.append(el("a", { href: "tel:" + x.lien, textContent: x.texte })); return dd; }
+    const d = dateFr(t);
+    if (d) { dd.textContent = d.texte; if (/naissance/i.test(c) && !/lieu|commune/i.test(c)) { const n = new Date(), age = n.getFullYear() - d.d.getFullYear() - (n < new Date(n.getFullYear(), d.d.getMonth(), d.d.getDate()) ? 1 : 0); if (age >= 0 && age < 120) dd.append(el("span", { className: "rg-age", textContent: " · " + age + " ans" })); } return dd; }
+    dd.textContent = t; return dd;
+  }
+  const nomFiche = l => colonnes().slice(0, 2).map(c => l[c]).filter(Boolean).join(" ") || "Fiche";
+  // Retour depuis la fiche : on recule d'un pas dans l'historique (même geste que la flèche ←) ; sans historique, on ferme simplement.
+  function retour() { if (history.state && history.state.fiche !== undefined) history.back(); else fermerFiche(); }
+  function fermerFiche() { idx = -1; $("rg-detail").hidden = true; $("rg-corps").classList.remove("avec-detail"); $("rg-table").querySelectorAll("tbody tr.sel").forEach(t => t.classList.remove("sel")); $("rg-detail").textContent = ""; try { fil(); } catch {} }
   // La fiche d'une personne (même présentation à l'écran et à l'impression) : utilisée seule ou en lot.
   function construireCarte(l) {
     const ordre = (meta.colonnes && meta.colonnes.length) ? meta.colonnes : [...colonnes(), ...Object.keys(l).filter(k => k !== "rang" && !colonnes().includes(k))];
@@ -229,7 +260,12 @@
     const ini = nomComplet.split(/\s+/).slice(0, 2).map(m => m.charAt(0)).join("").toUpperCase();
     const carte = el("div", { className: "rg-carte" });
     carte.append(el("div", { className: "rg-id" }, el("span", { className: "rg-rond", textContent: ini || "?" }), el("div", {}, el("h2", { textContent: nomComplet }), el("p", { textContent: sous }))));
-    const badges = champs.filter(c => BADGES.test(c)); if (badges.length) carte.append(el("div", { className: "rg-badges" }, ...badges.map(c => el("span", { className: "rg-badge" + (/^(oui|ok|pay|reçu|recu|valid)/i.test(String(l[c])) ? " ok" : ""), textContent: c + " : " + l[c] }))));
+    // Valeurs « oui/non » (Oui, TRUE, Non, FALSE…) : pastille avec coche ou croix, au lieu du texte brut.
+    const OUI = /^(oui|true|vrai|yes|ok|x|1)$/i, NON = /^(non|false|faux|no|0)$/i, estBool = v => OUI.test(String(v).trim()) || NON.test(String(v).trim());
+    const COCHE = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 5 5L20 6"/></svg>', CROIX = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    const nomCourt = c => String(c).replace(/^autorisation des? photos?$/i, "Autorisation photo");
+    const booleens = champs.filter(c => estBool(l[c]) && !/^url/i.test(c));
+    if (booleens.length) carte.append(el("div", { className: "rg-badges" }, ...booleens.map(c => { const oui = OUI.test(String(l[c]).trim()), b = el("span", { className: "rg-badge " + (oui ? "ok" : "non"), title: c + " : " + (oui ? "oui" : "non") }); b.innerHTML = oui ? COCHE : CROIX; b.append(" " + nomCourt(c)); return b; })));
     // Documents rangés dans le Drive (la feuille donne leur chemin) : ouverts par le serveur, seulement si la fiche est dans la portée de la personne.
     const COLS_DOC = /^(fiche sanitaire|bulletin|4 volets|autorisation des photos|autorisation photo|fiche encadrement)$/i;
     const docsDrive = champs.filter(c => COLS_DOC.test(c) && /^INSCRIPTIONS_ADHERENT_GDB\//.test(String(l[c])));
@@ -244,36 +280,40 @@
       } catch (e) { if (w) w.close(); alert(e.message); } finally { bouton.classList.remove("occupe"); }
     }
     const docs = champs.filter(c => estLien(l[c]));
-    if (docsDrive.length) carte.append(el("div", { className: "rg-docs" }, ...docsDrive.map(c => { const b = el("button", { type: "button", className: "rg-doc", title: "Ouvrir : " + c }); b.innerHTML = '<span class="rg-doc-rond">' + iconeDoc(c) + '</span><span></span>'; b.lastChild.textContent = c; b.onclick = () => ouvrirDocument(c, b); return b; })));
-    if (docs.length) carte.append(el("div", { className: "rg-docs" }, ...docs.map(c => { const a = el("a", { className: "rg-doc", href: String(l[c]), target: "_blank", rel: "noopener noreferrer", title: String(c) }); a.innerHTML = '<span class="rg-doc-rond">' + iconeDoc(c) + '</span>'; a.append(el("span", { textContent: c.replace(/^url\s+/i, "") })); return a; })));
-    const restants = champs.filter(c => !estLien(l[c]) && !BADGES.test(c) && !docsDrive.includes(c)), vus = new Set();
+    const boutonsDrive = docsDrive.map(c => { const b = el("button", { type: "button", className: "rg-doc", title: "Ouvrir : " + c }); b.innerHTML = '<span class="rg-doc-rond">' + iconeDoc(c) + '</span><span></span>'; b.lastChild.textContent = c; b.onclick = () => ouvrirDocument(c, b); return b; });
+    const liens = docs.map(c => { const a = el("a", { className: "rg-doc", href: String(l[c]), target: "_blank", rel: "noopener noreferrer", title: String(c) }); a.innerHTML = '<span class="rg-doc-rond">' + iconeDoc(c) + '</span>'; a.append(el("span", { textContent: c.replace(/^url\s+/i, "") })); return a; });
+    if (boutonsDrive.length + liens.length) carte.append(el("div", { className: "rg-docs" }, ...boutonsDrive, ...liens));   // toujours sur une seule ligne
+    const restants = champs.filter(c => !estLien(l[c]) && !booleens.includes(c) && !docsDrive.includes(c)), vus = new Set();
     for (const [nom, re] of [...GROUPES, ["Autres informations", /./]]) {
       const cs = restants.filter(c => !vus.has(c) && re.test(c)); if (!cs.length) continue; cs.forEach(c => vus.add(c));
-      const dl = el("dl", { className: "rg-champs" }); cs.forEach(c => dl.append(el("dt", { textContent: c }), el("dd", { textContent: String(l[c]) })));
+      const dl = el("dl", { className: "rg-champs" }); cs.forEach(c => dl.append(el("dt", { textContent: c }), valeur(c, l[c])));
       carte.append(el("section", { className: "rg-bloc" }, el("h3", { textContent: nom }), dl));
     }
     carte.append(el("p", { className: "rg-pied-impr", textContent: "FSGGB · fiche éditée le " + new Date().toLocaleDateString("fr-FR") + " — document confidentiel" }));
     return carte;
   }
-  function ouvrirFiche(i) {
-    const l = courantes[i]; if (!l) return; idx = i;
+  function ouvrirFiche(i, sansHistorique) {
+    const l = courantes[i]; if (!l) return; const ouverte = idx >= 0; idx = i;
+    if (!sansHistorique) { try { ouverte ? history.replaceState(etat(), "") : history.pushState(etat(), ""); } catch {} }
     const d = $("rg-detail"); d.textContent = "";
     const vue = colonnes(), nomComplet = vue.slice(0, 2).map(c => l[c]).filter(Boolean).join(" ") || "Fiche";
     const sous = [l["Unité"], l["Annee"] || l["Année"] || l["Année d'adhésion"]].filter(Boolean).join(" · ");
     const btn = (contenu, titre, fn, off, cls) => { const b = el("button", { type: "button", className: "rg-d-btn " + (cls || ""), title: titre, disabled: !!off, onclick: fn }); b.setAttribute("aria-label", titre); typeof contenu === "string" ? (b.innerHTML = contenu) : b.append(contenu); return b; };
     const ini = nomComplet.split(/\s+/).slice(0, 2).map(m => m.charAt(0)).join("").toUpperCase();
     d.append(el("div", { className: "rg-detail-tete" },
-      btn("← Liste", "Retour à la liste", fermerFiche, false, "texte"),
+      btn("← Liste", "Retour à la liste", retour, false, "texte"),
       el("span", { className: "rg-d-espace" }),
       btn("‹", "Fiche précédente", () => ouvrirFiche(i - 1), i <= 0), btn("›", "Fiche suivante", () => ouvrirFiche(i + 1), i >= courantes.length - 1),
-      btn(ICONES.imprimer, "Imprimer la fiche", () => window.print()), btn("✕", "Fermer la fiche", fermerFiche)));
+      btn(ICONES.imprimer, "Imprimer la fiche", () => window.print()), btn("✕", "Fermer la fiche", retour)));
     const carte = construireCarte(l);
     d.append(carte); d.hidden = false; $("rg-corps").classList.add("avec-detail");
+    carte.style.zoom = innerWidth < 760 ? (innerWidth / 760).toFixed(3) : "";   // téléphone : même fiche que sur ordinateur, simplement réduite
+    try { fil(); } catch {}
     $("rg-table").querySelectorAll("tbody tr").forEach((t, k) => t.classList.toggle("sel", k === i));
     { const t = $("rg-table").tBodies[0].rows[i]; if (t && t.scrollIntoView) t.scrollIntoView({ block: "nearest" }); }
     d.scrollTop = 0;
   }
-  addEventListener("keydown", e => { if (idx < 0 || e.target.closest("input,select,textarea")) return; if (e.key === "Escape") fermerFiche(); else if (e.key === "ArrowLeft") ouvrirFiche(idx - 1); else if (e.key === "ArrowRight") ouvrirFiche(idx + 1); });
+  addEventListener("keydown", e => { if (idx < 0 || e.target.closest("input,select,textarea")) return; if (e.key === "Escape") retour(); else if (e.key === "ArrowLeft") ouvrirFiche(idx - 1); else if (e.key === "ArrowRight") ouvrirFiche(idx + 1); });
   addEventListener("pagehide", () => { try { $("rg-table").tBodies[0].textContent = ""; $("rg-detail").textContent = ""; } catch {} });
 
   await demarrer();

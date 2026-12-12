@@ -181,11 +181,14 @@ const idDrive = u => { const m = String(u || "").match(/^https:\/\/(?:drive|docs
 const lienHttps = v => /^https:\/\/[^\s"'<>\\]{4,1500}$/.test(String(v || "").trim()) ? String(v).trim() : "";
 
 // ---------- assistants (accès chef partagé) et vue d'ensemble des comptes ----------
-const PLAGE_ASSISTANTS = "'Partage aux assistants'!A2:I5000";
+// Feuille « Partage aux assistants » : A date, B groupe, C unité, D mail, E nom, F prénom, G expire. Le groupe et l'unité (B, C) disent QUI partage et avec QUEL rôle :
+// B et C vides = équipe nationale ; B seul (ou unité « … : Groupe ») = chef de groupe ; B et C = chef d'unité. Pas de colonnes « partagé par » ni « rôle ».
+const PLAGE_ASSISTANTS = "'Partage aux assistants'!A2:G5000";
+const roleDeLigne = (g, u) => !g && !u ? "equipe_nationale" : (g && (!u || /:\s*groupe$/i.test(u))) ? "chef_groupe" : "chef_unite";
 // Date « jj/mm/aaaa » ou « aaaa-mm-jj » → fin de journée (ms), ou null si vide
 const dateFin = t => { t = String(t || "").trim(); let m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t); if (m) return Date.UTC(+m[3], +m[2] - 1, +m[1], 23, 59, 59); m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], 23, 59, 59) : null; };
 const fr = ms => { const d = new Date(ms); return String(d.getUTCDate()).padStart(2, "0") + "/" + String(d.getUTCMonth() + 1).padStart(2, "0") + "/" + d.getUTCFullYear(); };
-const lignesAssistants = async env => (await lireFeuilleBrut(env, "", PLAGE_ASSISTANTS)).map((l, i) => ({ n: i + 2, date: String(l[0] || ""), groupe: String(l[1] || "").trim(), unite: String(l[2] || "").trim(), mail: String(l[3] || "").trim().toLowerCase(), nom: String(l[4] || "").trim(), prenom: String(l[5] || "").trim(), expire: dateFin(l[6]), par: String(l[7] || "").trim().toLowerCase(), role: String(l[8] || "").trim() })).filter(x => x.mail);
+const lignesAssistants = async env => (await lireFeuilleBrut(env, "", PLAGE_ASSISTANTS)).map((l, i) => ({ n: i + 2, date: String(l[0] || ""), groupe: String(l[1] || "").trim(), unite: String(l[2] || "").trim(), mail: String(l[3] || "").trim().toLowerCase(), nom: String(l[4] || "").trim(), prenom: String(l[5] || "").trim(), expire: dateFin(l[6]) })).filter(x => x.mail).map(x => ({ ...x, role: roleDeLigne(x.groupe, x.unite) }));
 const PARTAGEABLES = ["chef_unite", "chef_groupe", "equipe_nationale"];
 // Journal des actions de l'administration et des partages (qui, quoi, avant/après) : consultable dans Administration > Historique.
 async function journaliserAction(env, email, type, detail) {
@@ -459,7 +462,13 @@ export async function authRoute(req, env, url, json, erreur) {
     if (url.pathname === "/auth/me") {
       const r = await req.json().catch(() => ({}));
       const email = await sessionEmail(env, r.token);
-      return json(200, { ok: true, user: publicUser(await effectif(env, email)) });
+      const moi = publicUser(await effectif(env, email));
+      // Accès partagé par quelqu'un d'autre : la personne doit le voir en clair (qui partage, jusqu'à quand).
+      try {
+        const hp = await env.DB.prepare("SELECT h.expire, g.nom AS gn, u.nom AS un FROM habilitations h LEFT JOIN groupes g ON g.id = h.groupe_id LEFT JOIN unites u ON u.id = h.unite_id WHERE h.email = ?1 AND h.source = 'partage' AND (h.expire IS NULL OR h.expire > ?2)").bind(email, Date.now()).first();
+        if (hp && moi) moi.partage = { par: hp.un || hp.gn || "l'équipe nationale", expire: hp.expire ? fr(hp.expire) : "" };
+      } catch { /* sans incidence */ }
+      return json(200, { ok: true, user: moi });
     }
     // ---- Connexion unifiée « libre » (voir docs/connexion-unifiee.md) ----
     if (url.pathname === "/auth/app/code") {   // appelée par la page d'autorisation du portail (personne connectée)
@@ -804,21 +813,23 @@ export async function authRoute(req, env, url, json, erreur) {
       const role = u ? normRole(u.role) : "adherent";
       const h = await env.DB.prepare("SELECT source FROM habilitations WHERE email = ?1 AND (expire IS NULL OR expire > " + Date.now() + ")").bind(reel).first();
       const peutPartager = (PARTAGEABLES.includes(role) || role === "admin") && !(h && h.source === "partage");
-      const roleDonne = role === "admin" ? "equipe_nationale" : role;   // l'administrateur partage un accès « équipe nationale » (toutes les données, sans les droits d'administration)
+      const roleDonne = role === "admin" ? "equipe_nationale" : role;
+      const gv = u && u.groupe_id ? await env.DB.prepare("SELECT nom FROM groupes WHERE id = ?1").bind(u.groupe_id).first() : null, uv = u && u.unite_id ? await env.DB.prepare("SELECT nom FROM unites WHERE id = ?1").bind(u.unite_id).first() : null;
+      const gnom = role === "admin" ? "" : gv ? gv.nom : "", unom = role === "admin" ? "" : uv ? uv.nom : "";
+      const sontLesMiens = x => x.groupe === gnom && x.unite === unom;   // même groupe et même unité que moi (colonnes B et C)   // l'administrateur partage un accès « équipe nationale » (toutes les données, sans les droits d'administration)
       if (url.pathname === "/auth/assistants") {
-        const rows = (await lignesAssistants(env).catch(() => [])).filter(x => x.par === reel);
+        const rows = (await lignesAssistants(env).catch(() => [])).filter(sontLesMiens);
         return json(200, { ok: true, peut: peutPartager, role, motif: peutPartager ? "" : (role === "admin" ? "Les droits d'administrateur ne se partagent pas." : h && h.source === "partage" ? "Un accès partagé ne peut pas être repartagé." : "Votre profil n'a pas d'accès à partager."), assistants: rows.map(x => ({ mail: x.mail, nom: x.nom, prenom: x.prenom, expire: x.expire, termine: !!x.expire && x.expire < Date.now(), date: x.date })) });
       }
       if (!peutPartager) throw new Erreur("Vous ne pouvez pas partager votre accès.", 403);
       const mail = cleanEmail(r.mail);
-      const rows = (await lignesAssistants(env)).filter(x => x.par === reel);
+      const rows = (await lignesAssistants(env)).filter(sontLesMiens);
       if (url.pathname === "/auth/assistants/ajouter") {
         if (mail === reel) throw new Erreur("C'est déjà votre adresse.");
         if (rows.length >= 20) throw new Erreur("20 personnes au plus.");
         if (rows.some(x => x.mail === mail)) throw new Erreur("Cette adresse est déjà dans votre liste (retirez-la d'abord pour changer la date).");
         let fin = null; if (r.expire) { fin = dateFin(String(r.expire)); if (!fin || fin < Date.now() || fin > Date.now() + 400 * 86400000) throw new Erreur("Date de fin invalide (dans le futur, un an au plus)."); }
-        const g = u.groupe_id ? await env.DB.prepare("SELECT nom FROM groupes WHERE id = ?1").bind(u.groupe_id).first() : null, un = u.unite_id ? await env.DB.prepare("SELECT nom FROM unites WHERE id = ?1").bind(u.unite_id).first() : null;
-        try { await ajouterFeuille(env, "'Partage aux assistants'!A:I", [new Date().toLocaleDateString("fr-FR"), g ? g.nom : "", un ? un.nom : "", mail, String(r.nom || "").trim().slice(0, 60), String(r.prenom || "").trim().slice(0, 60), fin ? fr(fin) : "", reel, roleDonne], [PLAGE_ASSISTANTS]); }
+                try { await ajouterFeuille(env, "'Partage aux assistants'!A:G", [new Date().toLocaleDateString("fr-FR"), gnom, unom, mail, String(r.nom || "").trim().slice(0, 60), String(r.prenom || "").trim().slice(0, 60), fin ? fr(fin) : ""], [PLAGE_ASSISTANTS]); }
         catch (e) { if (e instanceof Erreur && e.message === "LECTURE_SEULE") throw new Erreur("Le serveur ne peut pas écrire dans la feuille : elle doit être partagée avec lui en « Éditeur »."); throw e; }
         const ex = await env.DB.prepare("SELECT role FROM habilitations WHERE email = ?1").bind(mail).first();
         if (!ex || ROLES.indexOf(roleDonne) > ROLES.indexOf(ex.role)) await env.DB.prepare("INSERT INTO habilitations (email, role, groupe_id, unite_id, maj, expire, source) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'partage') ON CONFLICT(email) DO UPDATE SET role = excluded.role, groupe_id = excluded.groupe_id, unite_id = excluded.unite_id, maj = excluded.maj, expire = excluded.expire, source = 'partage'").bind(mail, roleDonne, u.groupe_id || null, roleDonne === "chef_unite" ? (u.unite_id || null) : null, Date.now(), fin).run();
@@ -826,7 +837,7 @@ export async function authRoute(req, env, url, json, erreur) {
         return json(200, { ok: true });
       }
       const ligne = rows.find(x => x.mail === mail); if (!ligne) throw new Erreur("Cette personne n'est pas dans votre liste.", 404);
-      await ecrireFeuille(env, [{ range: "'Partage aux assistants'!A" + ligne.n + ":I" + ligne.n, values: [["", "", "", "", "", "", "", "", ""]] }], [PLAGE_ASSISTANTS]);
+      await ecrireFeuille(env, [{ range: "'Partage aux assistants'!A" + ligne.n + ":G" + ligne.n, values: [["", "", "", "", "", "", ""]] }], [PLAGE_ASSISTANTS]);
       await env.DB.prepare("DELETE FROM habilitations WHERE email = ?1 AND source = 'partage'").bind(mail).run();
       await journaliserAction(env, reel, "partage-", { mail });
       return json(200, { ok: true });
@@ -917,8 +928,8 @@ export async function authRoute(req, env, url, json, erreur) {
       const hors = new Map();
       for (const x of ass) {
         if (x.expire && x.expire < Date.now()) continue;
-        const parent = parMail.get(x.par), part = { a: x.mail, nom: (x.prenom + " " + x.nom).trim(), expire: x.expire, connu: users.has(x.mail) };
-        if (parent) parent.partages.push(part); else hors.set(x.mail, { nom: part.nom, role: x.role || "chef_unite", mails: [{ a: x.mail, t: "partagée par " + (x.par || "?"), connu: part.connu }], partages: [] });
+        const parent = [...parMail.values()].find(e => !e.assistant && e.groupe === x.groupe && e.unite === x.unite && ["chef_unite", "chef_groupe", "equipe_nationale"].includes(normRole(e.role))), part = { a: x.mail, nom: (x.prenom + " " + x.nom).trim(), expire: x.expire, connu: users.has(x.mail) };
+        if (parent) parent.partages.push(part); else hors.set(x.mail, { nom: part.nom, role: x.role || "chef_unite", mails: [{ a: x.mail, t: "partagée par " + (x.unite || x.groupe || "l'équipe nationale"), connu: part.connu }], partages: [] });
       }
       for (const [e, u] of users) if (!dansFeuille.has(e) && !hors.has(e) && ROLES.indexOf(normRole(u.role)) > 0 && !ass.some(x => x.mail === e)) hors.set(e, { nom: u.name || "", role: normRole(u.role), mails: [{ a: e, t: "compte", connu: true }], partages: [] });
       const sortie = [...groupes].sort((a, b) => a[0].localeCompare(b[0], "fr")).map(([g, us]) => ({ nom: g, unites: [...us].sort((a, b) => /:\s*groupe$/i.test(b[0]) - /:\s*groupe$/i.test(a[0]) || a[0].localeCompare(b[0], "fr")).map(([u, ps]) => ({ nom: u, personnes: ps.sort((a, b) => ROLES.indexOf(b.role) - ROLES.indexOf(a.role) || a.nom.localeCompare(b.nom, "fr")) })) }));
@@ -932,7 +943,7 @@ export async function authRoute(req, env, url, json, erreur) {
       let ass = []; try { ass = await lignesAssistants(env); } catch {}
       const parMail = new Map();
       for (const h of habs) parMail.set(h.email, { email: h.email, role: h.role, personne: h.personne || "", groupe: h.groupe || "", unite: h.unite || "", origine: h.source === "partage" ? "" : "Feuille « Groupes et unités »" });
-      for (const x of ass) { if (x.expire && x.expire < Date.now()) continue; const e = parMail.get(x.mail) || { email: x.mail, role: x.role || "chef_unite", groupe: x.groupe, unite: x.unite, origine: "" }; e.origine = (e.origine ? e.origine + " + " : "") + "Accès partagé par " + (x.par || "?") + (x.expire ? " (jusqu'au " + fr(x.expire) + ")" : ""); e.assistant = true; parMail.set(x.mail, e); }
+      for (const x of ass) { if (x.expire && x.expire < Date.now()) continue; const e = parMail.get(x.mail) || { email: x.mail, role: x.role || "chef_unite", groupe: x.groupe, unite: x.unite, origine: "" }; e.origine = (e.origine ? e.origine + " + " : "") + "Accès partagé par " + (x.unite || x.groupe || "l'équipe nationale") + (x.expire ? " (jusqu'au " + fr(x.expire) + ")" : ""); e.assistant = true; parMail.set(x.mail, e); }
       for (const u of users) { const e = parMail.get(u.email) || { email: u.email, role: u.role, groupe: "", unite: "", origine: "Compte ouvert (aucun accès particulier)" }; if (ROLES.indexOf(normRole(u.role)) > ROLES.indexOf(normRole(e.role))) { e.role = u.role; e.origine = (e.origine && !/aucun accès/.test(e.origine) ? e.origine + " + " : "") + "Rôle donné par l'administrateur"; } e.nom = u.name || ""; e.connu = true; e.google = !!u.google; e.membre = !!u.fsggb; e.cree = u.created; parMail.set(u.email, e); }
       for (const e of parMail.values()) e.role = normRole(e.role);
       if (url.pathname === "/auth/admin/comptes") {
@@ -955,7 +966,7 @@ export async function authRoute(req, env, url, json, erreur) {
       const miens = new Set([g && slug(c.groupe), un && slug(c.unite)].filter(Boolean));
       const visibleOutil = v => { if (c.role === "admin") return true; const vals = String(v || "").split(/[,;]/).map(x => x.trim()).filter(Boolean); return vals.some(x => { const k = slug(x); return k === "public" ? true : k === "all" ? membre : k === "equipe-nationale" ? rang >= ROLES.indexOf("equipe_nationale") && membre : k === "chefs" ? rang >= ROLES.indexOf("chef_unite") && membre : k === "chefs-de-groupe" ? rang >= ROLES.indexOf("chef_groupe") && membre : k === "admin" ? false : miens.has(k); }); };
       let outils = []; try { outils = (await lireFeuille(env, "", PLAGE_OUTILS)).filter(l => l[0] && visibleOutil(l[4]) && !/^(1|oui|x|true)$/i.test(String(l[7] || "").trim())).map(l => String(l[0]).trim()); } catch {}
-      const assistants = ass.filter(x => x.par === email && !(x.expire && x.expire < Date.now())).map(x => ({ mail: x.mail, nom: (x.prenom + " " + x.nom).trim() + (x.expire ? " (jusqu'au " + fr(x.expire) + ")" : "") }));
+      const assistants = ass.filter(x => x.groupe === (c.groupe || "") && x.unite === (c.unite || "") && !(x.expire && x.expire < Date.now())).map(x => ({ mail: x.mail, nom: (x.prenom + " " + x.nom).trim() + (x.expire ? " (jusqu'au " + fr(x.expire) + ")" : "") }));
       c.adresses = c.personne ? [...parMail.values()].filter(x => x.personne === c.personne).map(x => x.email) : [c.email];
       return json(200, { ok: true, compte: c, acces: { donnees: p.acces === "tout" ? "Toutes les inscriptions" : p.acces === "groupe" ? "Les inscriptions de son groupe (" + p.groupe + ")" : p.acces === "unite" ? "Les inscriptions de son unité (" + p.unite + ", " + p.groupe + ")" : "Aucune donnée de personnes", documentation, outils, assistants } });
     }
