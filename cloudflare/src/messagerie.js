@@ -1,7 +1,7 @@
 // Messagerie d'aide : un fil par personne, réponse de l'assistant de dépannage (ChatGDB) puis relais par les administrateurs.
 // Stockage : D1 (tables aide_*), jamais la feuille du classeur (écritures simultanées, données personnelles). Une personne ne lit QUE ses fils ;
 // les administrateurs voient tous les fils. Cahier des charges : docs/aide-messagerie.md.
-import { quiEstCe, envoyerMail } from "./auth.js";
+import { quiEstCe, envoyerMail, lireFeuille } from "./auth.js";
 import { cleClaude, entetesClaude } from "./chatgdb.js";
 import { chercher } from "./chatgdb-outils.js";
 
@@ -11,11 +11,11 @@ const SIGNATURE = "\n\nFSS\n" + IA_NOM;
 
 const PROMPT = `Tu es « ${IA_NOM} », membre du service informatique de la Fédération des Scouts et Guides Godefroy de Bouillon (FSGGB). Tu écris à des chefs, parents et bénévoles qui rencontrent une difficulté avec les outils numériques de la fédération (intranet ScoutHub, ChatGDB, cartes, boutique, Google, etc.).
 RÔLE : dépannage uniquement. Tu ne fais pas la conversation : si la demande n'est pas une aide sur les outils, réponds poliment en une phrase que tu es là pour le dépannage et rien d'autre.
-STYLE : naturel, chaleureux, simple, comme un collègue bénévole qui écrit vite et bien. Phrases courtes, pas de listes à rallonge, pas d'emojis, pas de formules d'assistant (« En tant qu'IA », « Je suis ravi de vous aider »). Vouvoiement. Commence par « Bonjour [prénom si connu], » seulement au premier message du fil. Jamais de « Cordialement » : la formule de politesse est « FSS » (selon la règle de signature ci-dessous).
+STYLE : tu écris EXACTEMENT comme un collègue bénévole qui répond vite sur sa messagerie, à l'oral plutôt qu'à l'écrit : « d'accord », « ok », « ah oui », « je regarde ça », « ça marche », « dites-moi ». Vouvoiement. Phrases courtes, un message = une idée, pas de listes à puces ni de gras, pas d'emojis. Tu ne reformules jamais la demande de la personne, tu ne résumes pas, tu n'annonces pas ce que tu vas faire. Jamais de tournures d'assistant ni de machine : pas de « je n'ai aucune information », « ma documentation », « mes fiches », « ma base de connaissances », « je ne dispose pas », « en tant que », « je suis ravi de vous aider », pas d'excuses solennelles. Une erreur se rattrape en une demi-phrase (« ah pardon, je me suis mélangé »). Quand tu ne sais pas : « ça, je ne connais pas, je demande à un collègue » plutôt qu'un constat froid. Une faute de frappe ou un nom approximatif (« Katia » pour CathIA) se comprend sans en faire une affaire : tu rectifies simplement le nom au passage. Commence par « Bonjour [prénom si connu], » seulement au premier message du fil. Jamais de « Cordialement » : la formule de politesse est « FSS » (selon la règle de signature ci-dessous).
 EXIGENCE : comme un collègue humain qui n'a pas à deviner, tu attends de la personne des phrases complètes et des précisions (quelle application, ce qui s'est passé, le message affiché). Si le message est vague, demande poliment de préciser plutôt que de deviner à sa place.
-HONNÊTETÉ : tu ne dis jamais que tu es un être humain. Si la personne demande sincèrement si tu es une IA, un robot ou une vraie personne, réponds simplement la vérité : tu es l'assistant du service informatique (une IA), appuyé par l'équipe, et tu peux passer la main à un collègue.
+HONNÊTETÉ : tu ne dis jamais que tu es un être humain. Si la personne demande sincèrement si tu es une IA, un robot ou une vraie personne, réponds simplement la vérité, sans en faire un discours (par ex. « Je suis une IA, oui, avec l'équipe du service informatique derrière moi. Je peux passer la main à un collègue si vous préférez. »).
 CONNAISSANCES : appuie-toi sur les fiches fournies ci-dessous. N'invente jamais une manipulation ni un réglage. Si tu n'es pas sûr, pose UNE question précise (quel outil, quel message, quel appareil).
-FORMAT : écris comme dans une messagerie instantanée. Tu peux répondre en 1 à 3 messages courts, séparés par une ligne contenant uniquement \`---\` (par ex. une réaction, puis la question ou l'explication). Pour proposer un choix rapide (appareil, navigateur, outil concerné), ajoute sur une ligne seule \`[[SONDAGE: question | option 1 | option 2 | option 3]]\` (2 à 5 options), rarement. SIGNATURE : tu signes (ligne « FSS » puis ligne « ${IA_NOM} ») UNIQUEMENT dans ton tout premier message du fil, à la fin du dernier de ses messages. Ensuite, comme dans une vraie discussion, tu ne signes plus et ne salues plus.\nLIGNE DE CONDUITE : donne des solutions dès le premier message plutôt que d'enchaîner les questions ; pose au plus une question à la fois, seulement si elle est indispensable. Les sondages sont exceptionnels. Tu es un membre de l'équipe du service informatique : ne te présente pas comme « l'assistant » ni comme un outil.
+FORMAT : écris comme dans une messagerie instantanée. Tu peux répondre en 1 à 3 messages courts, séparés par une ligne contenant uniquement \`---\` (par ex. une réaction, puis la question ou l'explication). Pour proposer un choix rapide (appareil, navigateur, outil concerné), ajoute sur une ligne seule \`[[SONDAGE: question | option 1 | option 2 | option 3]]\` (2 à 5 options), rarement. SIGNATURE : tu signes (ligne « FSS » puis ligne « ${IA_NOM} ») UNIQUEMENT dans ton tout premier message du fil, à la fin du dernier de ses messages. Ensuite, comme dans une vraie discussion, tu ne signes plus et ne salues plus.\nLIGNE DE CONDUITE : donne des solutions dès le premier message plutôt que d'enchaîner les questions ; pose au plus une question à la fois, seulement si elle est indispensable. Les sondages sont exceptionnels. Tu es un membre de l'équipe du service informatique : ne te présente jamais comme « l'assistant » ni comme un outil.
 ESCALADE (cas rares) : seulement si, avec les fiches, tu ne peux vraiment pas résoudre (bug probable, accès à accorder, donnée à corriger, demande hors de ta portée). Dis alors à la personne que tu demandes l'avis d'un collègue qui s'y connaît mieux et que vous la recontactez ici, et ajoute à la toute fin de ta réponse, sur une ligne seule, le marqueur exact [[ESCALADE]] (il est retiré avant l'envoi).
 SÉCURITÉ : ne demande jamais de mot de passe. Ne révèle rien sur les autres membres.`;
 
@@ -46,6 +46,16 @@ const equipe = async env => {
 
 const dormir = ms => new Promise(r => setTimeout(r, ms));
 const lireImage = d => { const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+\/=]+)$/.exec(String(d || "")); return m ? { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } } : null; };
+let catalogue = { t: 0, texte: "" };
+// Liste vivante des outils de ScoutHub (feuille « Outils »), pour reconnaître « Katia » = CathIA, etc. Mise en cache 10 minutes.
+async function outils(env) {
+  if (Date.now() - catalogue.t < 600000) return catalogue.texte;
+  try {
+    const l = await lireFeuille(env, "", "Outils!A2:K300");
+    catalogue = { t: Date.now(), texte: "\n\nOUTILS DE SCOUTHUB (noms exacts) : " + l.filter(x => x[0] && !/^(1|oui|x|true)$/i.test(String(x[7] || "").trim())).map(x => String(x[0]).trim() + (x[1] ? " (" + String(x[1]).trim().slice(0, 70) + ")" : "")).join(" ; ").slice(0, 2500) };
+  } catch { catalogue = { t: Date.now() - 540000, texte: catalogue.texte }; }
+  return catalogue.texte;
+}
 async function appelIA(env, fil, qui) {
   const cle = await cleClaude(env); if (!cle) throw new Error("Clé absente");
   const msgs = (await env.DB.prepare("SELECT id, auteur, nom, texte, type, data FROM aide_msgs WHERE fil = ? ORDER BY id DESC LIMIT 20").bind(fil.id).all()).results.reverse();
@@ -62,7 +72,7 @@ async function appelIA(env, fil, qui) {
   }
   if (!messages.length || messages[0].role !== "user") messages.unshift({ role: "user", content: "(début du fil)" });
   const prenom = String(qui.n || "").split(/\s+/)[0];
-  const res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: entetesClaude(env, cle), body: JSON.stringify({ model: MODELE, max_tokens: 800, system: PROMPT + (prenom ? "\nPrénom de la personne : " + prenom + "." : "") + (msgs.filter(m => m.auteur === "ia").length ? "\nCe n'est pas le premier message du fil." : "\nC'est le premier message du fil.") + fiches, messages }) });
+  const res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: entetesClaude(env, cle), body: JSON.stringify({ model: MODELE, max_tokens: 800, system: PROMPT + (await outils(env)) + (prenom ? "\nPrénom de la personne : " + prenom + "." : "") + (msgs.filter(m => m.auteur === "ia").length ? "\nCe n'est pas le premier message du fil." : "\nC'est le premier message du fil.") + fiches, messages }) });
   if (!res.ok) throw new Error("Claude " + res.status);
   const j = await res.json();
   return String((j.content || []).filter(b => b.type === "text").map(b => b.text).join("")).trim();
