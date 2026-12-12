@@ -609,3 +609,4 @@ main.aide-pleine{box-sizing:border-box}
 /* Plus d'en-tête de discussion à l'ordinateur (l'interlocuteur peut changer : les messages portent déjà le nom et la photo de leur auteur) ; sur téléphone il ne reste que la flèche de retour */
 .aide-pleine .gc-tete{display:none}
 @media (max-width:760px){.aide-pleine .gc-tete{display:flex;padding:4px 8px;border-bottom:1px solid #e8eaf4}.aide-pleine .gc-ident,.aide-pleine .gc-tete .gc-av{display:none}}
+@media (min-width:880px){.aide-pleine .gc{height:calc(100dvh - 92px)!important}}
