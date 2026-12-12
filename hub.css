@@ -577,9 +577,9 @@ body:has(#dr-filtre) .home-head{margin-top:12px;margin-bottom:8px}body:has(#dr-f
 .gc,.gc button,.gc textarea{font-family:Roboto,"Segoe UI",system-ui,-apple-system,Arial,sans-serif}
 
 /* Page Aide : plein écran comme WhatsApp (ordinateur : liste à gauche + discussion ; téléphone : liste puis discussion) */
-.shell.aide-pleine{width:100%;max-width:none;margin:0;padding-bottom:0!important;overflow:hidden}
-@media (min-width:880px){.aide-pleine .gc{height:calc(100dvh - 104px)!important}body:has(.rail) main.aide-pleine{padding-left:58px}body:has(.rail.etendu) main.aide-pleine{padding-left:248px}}
-.aide-pleine .gc{height:calc(100dvh - 68px)!important;min-height:0;margin:0;border:0;border-radius:0;box-shadow:none;grid-template-columns:clamp(250px,26vw,340px) 1fr}
+.shell.aide-pleine{width:100%;max-width:none;margin:0;padding-top:0!important;padding-bottom:0!important;overflow:hidden}
+@media (min-width:880px){.aide-pleine .gc{height:calc(100dvh - 92px)!important}body:has(.rail) main.aide-pleine{padding-left:58px}body:has(.rail.etendu) main.aide-pleine{padding-left:248px}}
+.aide-pleine .gc{height:calc(100dvh - 56px)!important;min-height:0;margin:0;border:0;border-radius:0;box-shadow:none;grid-template-columns:clamp(250px,26vw,340px) 1fr}
 .aide-pleine .gc-side{overflow-y:auto;scrollbar-width:none}.aide-pleine .gc-side::-webkit-scrollbar{display:none}
 .gc-side-tete{font-size:20px;font-weight:600;padding:14px 18px 6px}
 .gc-personne{width:calc(100% - 16px);min-width:0;border-radius:12px;padding:8px 12px}
@@ -605,3 +605,7 @@ body:has(#dr-filtre) .home-head{margin-top:12px;margin-bottom:8px}body:has(#dr-f
 /* Page Aide : la page elle-même ne défile jamais ; seule la liste des messages défile à l'intérieur de la discussion */
 html:has(main.aide-pleine),body:has(main.aide-pleine){overflow:hidden;height:100dvh;overscroll-behavior:none}
 main.aide-pleine{box-sizing:border-box}
+
+/* Plus d'en-tête de discussion à l'ordinateur (l'interlocuteur peut changer : les messages portent déjà le nom et la photo de leur auteur) ; sur téléphone il ne reste que la flèche de retour */
+.aide-pleine .gc-tete{display:none}
+@media (max-width:760px){.aide-pleine .gc-tete{display:flex;padding:4px 8px;border-bottom:1px solid #e8eaf4}.aide-pleine .gc-ident,.aide-pleine .gc-tete .gc-av{display:none}}
