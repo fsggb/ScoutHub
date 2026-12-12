@@ -74,6 +74,7 @@ async function session(req, env) {
 // Portée « drive.readonly » (aucune écriture possible), uniquement le sous-dossier « Images/ », uniquement des fichiers image,
 // uniquement en lecture. Résultat mémorisé 1 jour (cache Cloudflare) : le Drive n'est pas interrogé à chaque affichage.
 const echap = t => String(t).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+const memoDossiers = new Map();
 async function driveListe(jeton, q) {
   const r = await fetch("https://www.googleapis.com/drive/v3/files?pageSize=10&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=files(id,name,mimeType,size,thumbnailLink)&q=" + encodeURIComponent(q), { headers: { authorization: "Bearer " + jeton } });
   if (!r.ok) throw new Error("Drive " + r.status);
@@ -86,11 +87,14 @@ async function imageDrive(env, chemin, ctx) {
   const connue = await cache.match(cle); if (connue) return connue;
   try {
     const jeton = await jetonGoogle(env, "https://www.googleapis.com/auth/drive.readonly", "");
-    let parent = env.DRIVE_IMAGES_ID;
+    let parent = env.DRIVE_IMAGES_ID, chemin2 = "";
     for (const seg of segs.slice(0, -1)) {
+      chemin2 += "/" + seg.toLowerCase();
+      const memo = memoDossiers.get(chemin2);   // identifiant du dossier déjà trouvé (valable 1 h dans cette instance) : évite 2 à 4 appels Drive à la file
+      if (memo && memo.t > Date.now()) { parent = memo.id; continue; }
       const d = (await driveListe(jeton, `'${echap(parent)}' in parents and name = '${echap(seg)}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`))[0];
       if (!d) return erreur(404, "Image inconnue.");
-      parent = d.id;
+      parent = d.id; memoDossiers.set(chemin2, { id: d.id, t: Date.now() + 3600e3 });
     }
     const feuille = segs[segs.length - 1].replace(/\.(png|jpe?g|webp|svg|gif)$/i, "");
     const trouves = (await driveListe(jeton, `'${echap(parent)}' in parents and name contains '${echap(feuille)}' and mimeType contains 'image/' and trashed = false`)).filter(f => /^image\/(png|jpeg|webp|gif|svg\+xml)$/.test(f.mimeType));
@@ -99,7 +103,7 @@ async function imageDrive(env, chemin, ctx) {
     let r = null, type = f.mimeType;
     if (f.thumbnailLink && (+f.size || 0) > 150000) { const t = await fetch(f.thumbnailLink.replace(/=s\d+$/, "=s700"), { headers: { authorization: "Bearer " + jeton } }); if (t.ok) { r = t; type = t.headers.get("content-type") || "image/jpeg"; } }
     if (!r) { r = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(f.id) + "?alt=media&supportsAllDrives=true", { headers: { authorization: "Bearer " + jeton } }); if (!r.ok) return erreur(404, "Image inconnue."); }
-    const rep = new Response(r.body, { headers: { "content-type": type, "cache-control": "private, max-age=86400", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'", ...SECURITE } });
+    const rep = new Response(r.body, { headers: { "content-type": type, "cache-control": "private, max-age=604800, stale-while-revalidate=86400", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'", ...SECURITE } });
     ctx.waitUntil(cache.put(cle, rep.clone()));
     return rep;
   } catch { return erreur(502, "Image momentanément indisponible."); }
