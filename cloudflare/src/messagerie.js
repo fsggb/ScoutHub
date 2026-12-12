@@ -125,7 +125,17 @@ async function repondreIA(env, fil, qui) {
     if (!dernier || dernier.auteur !== "user") return;   // sinon la personne a écrit pendant ce temps : on répond encore
   }
 }
-const publicMsg = m => { let data = m.data || ""; if (m.type === "sondage") { try { data = JSON.parse(data); } catch { data = null; } } return { id: m.id, auteur: m.auteur === "user" ? "moi" : m.auteur === "ia" ? "claude" : "equipe", nom: m.nom, texte: m.texte, t: m.cree, type: m.type || "texte", data }; };
+// Vue d'un message selon le lecteur : le propriétaire du fil voit ses messages à droite (« moi ») ; un membre du service informatique qui ouvre le fil d'un autre
+// voit les messages de la personne à gauche (« autre », avec sa photo) et les siens à droite. `photos` : e-mail -> photo de compte.
+const publicMsg = (m, c = {}) => {
+  let data = m.data || ""; if (m.type === "sondage") { try { data = JSON.parse(data); } catch { data = null; } }
+  const mail = m.auteur.startsWith("h:") ? m.auteur.slice(2) : m.auteur === "user" ? c.proprio : "";
+  let auteur = m.auteur === "ia" ? "claude" : "equipe";
+  if (m.auteur === "user") auteur = c.lecteurEstProprio ? "moi" : "autre";
+  else if (mail && mail === c.moi) auteur = "moi";
+  const photo = m.auteur === "ia" ? "assets/claude-g.jpg" : (c.photos && c.photos[mail]) || "";
+  return { id: m.id, auteur, nom: m.nom, photo, texte: m.texte, t: m.cree, type: m.type || "texte", data };
+};
 
 export async function messagerie(req, env, ctx, url, json, erreur) {
   const r = await req.json().catch(() => ({}));
@@ -139,9 +149,10 @@ export async function messagerie(req, env, ctx, url, json, erreur) {
     const f = r.fil ? await filDe(r.fil) : await env.DB.prepare("SELECT * FROM aide_fils WHERE email = ? ORDER BY maj DESC LIMIT 1").bind(qui.e).first();
     const eq = await equipe(env);
     if (!f) return json(200, { ok: true, fil: null, messages: [], equipe: eq });
+    const photos = {}; for (const u of (await env.DB.prepare("SELECT email, picture FROM users WHERE email = ? OR role = 'admin'").bind(f.email).all()).results) photos[u.email] = photoOk(u.picture);
     const ms = (await env.DB.prepare("SELECT * FROM aide_msgs WHERE fil = ? AND id > ? ORDER BY id LIMIT 60").bind(f.id, apres).all()).results;
     const ecrit = (await env.DB.prepare("SELECT qui FROM aide_frappe WHERE fil = ? AND t > ? AND qui != ?").bind(f.id, Date.now() - FRAPPE_MS, admin ? "h:" + qui.e : "user").all()).results.filter(x => !(admin && f.email === qui.e && x.qui === "user")).map(x => x.qui === "claude" ? IA_NOM : x.qui === "user" ? f.nom : (eq.find(m => "h:" + m.id === x.qui) || {}).nom || "Service informatique");
-    return json(200, { ok: true, fil: { id: f.id, interlocuteur: f.interlocuteur, statut: f.statut }, messages: ms.map(publicMsg), ecrit, equipe: eq });
+    return json(200, { ok: true, fil: { id: f.id, interlocuteur: f.interlocuteur, statut: f.statut, nom: f.nom, photo: photos[f.email] || "" }, messages: ms.map(m => publicMsg(m, { moi: qui.e, proprio: f.email, lecteurEstProprio: f.email === qui.e, photos })), ecrit, equipe: eq });
   }
   if (chemin === "frappe") {
     const f = await filDe(r.fil); if (!f) return erreur(404, "Conversation introuvable.");
@@ -200,7 +211,7 @@ export async function messagerie(req, env, ctx, url, json, erreur) {
   }
   if (chemin === "admin/fils") {
     if (!admin) return erreur(403, "Réservé au service informatique.");
-    const l = (await env.DB.prepare("SELECT f.id, f.nom, f.email, f.statut, f.interlocuteur, f.maj, (SELECT texte FROM aide_msgs WHERE fil = f.id ORDER BY id DESC LIMIT 1) dernier FROM aide_fils f ORDER BY f.maj DESC LIMIT 100").all()).results;
+    const l = (await env.DB.prepare("SELECT f.id, f.nom, f.email, f.statut, f.interlocuteur, f.maj, (SELECT texte FROM aide_msgs WHERE fil = f.id ORDER BY id DESC LIMIT 1) dernier, (SELECT picture FROM users WHERE email = f.email) photo FROM aide_fils f ORDER BY f.maj DESC LIMIT 100").all()).results.map(f => ({ ...f, photo: photoOk(f.photo) }));
     return json(200, { ok: true, fils: l });
   }
   if (chemin === "admin/rendre") {   // rend la main à l'assistant (ou clôt)

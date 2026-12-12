@@ -13,14 +13,14 @@
     const o = await rep.json().catch(() => ({})); if (!o.ok) throw new Error(o.error && o.error.message || "Erreur."); return o;
   };
   const admin = user.role === "admin";
-  let id = null, dernier = 0, enCours = false, derniereFrappe = 0, filAdmin = null, interlocuteur = "claude", equipe = [], image = null, dernierJour = "", dernierBulle = null, aFrappe = false;
+  let filAdminInfo = null, id = null, dernier = 0, enCours = false, derniereFrappe = 0, filAdmin = null, interlocuteur = "claude", equipe = [], image = null, dernierJour = "", dernierBulle = null, aFrappe = false;
   const initiale = n => (String(n || "?").trim()[0] || "?").toUpperCase();
   const heure = t => new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
   const jourTxt = t => { const d = new Date(t), a = new Date(), h = new Date(Date.now() - 864e5); return d.toDateString() === a.toDateString() ? "Aujourd’hui" : d.toDateString() === h.toDateString() ? "Hier" : d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }); };
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
   const photoDe = nom => { const m = equipe.find(x => x.nom === nom); return m && m.photo || ""; };
-  function photo(a, nom) { const u = photoDe(nom); a.textContent = initiale(nom); if (!u) return a; const im = el("img"); im.src = u; im.alt = ""; im.referrerPolicy = "no-referrer"; im.onerror = () => { im.remove(); a.textContent = initiale(nom); }; a.textContent = ""; a.append(im); return a; }
-  const avatar = (nom, claude) => photo(el("span", "gc-av" + (claude ? "" : " or")), nom);
+  function photo(a, nom, url) { const u = url || photoDe(nom); a.textContent = initiale(nom); if (!u) return a; const im = el("img"); im.src = u; im.alt = ""; im.referrerPolicy = "no-referrer"; im.onerror = () => { im.remove(); a.textContent = initiale(nom); }; a.textContent = ""; a.append(im); return a; }
+  const avatar = (nom, claude, url) => photo(el("span", "gc-av" + (claude ? "" : " or")), nom, url);
 
   function ligne(m) {
     const moi = m.auteur === "moi", jour = new Date(m.t).toDateString();
@@ -28,7 +28,7 @@
     const suite = dernierBulle && dernierBulle.auteur === m.auteur && dernierBulle.nom === m.nom && m.t - dernierBulle.t < 5 * 60e3;
     dernierBulle = { auteur: m.auteur, nom: m.nom, t: m.t };
     const l = el("div", "gc-ligne" + (moi ? " moi" : "") + (suite ? " suite" : "")); l.dataset.id = m.id;
-    if (!moi) l.append(avatar(m.nom, m.auteur === "claude"));
+    if (!moi) l.append(avatar(m.nom, m.auteur === "claude", m.photo));
     const corps = el("div", "gc-corps"); if (!moi && m.auteur !== "claude") corps.append(el("span", "gc-nom", m.nom || "Service informatique"));
     if (m.type === "image" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(m.data || "")) {
       const b = el("div", "gc-bulle imag"); const im = el("img", "gc-img"); im.src = m.data; im.alt = "Image envoyée"; im.onclick = () => window.open(m.data, "_blank", "noopener"); b.append(im); corps.append(b);
@@ -49,14 +49,23 @@
   }
   function vide() { fil.textContent = ""; dernier = 0; dernierJour = ""; dernierBulle = null; }
   function afficherEquipe() {
-    zoneEquipe.textContent = ""; zoneEquipe.append(el("div", "gc-titre", "Service informatique"));
-    equipe.forEach(m => {
-      const b = el("button", "gc-personne" + (m.id === interlocuteur ? " actif" : "")); b.type = "button"; b.append(avatar(m.nom, m.id === "claude")); const t = el("div"); t.append(el("strong", "", m.nom), el("small", "", m.role)); b.append(t);
-      b.onclick = () => { interlocuteur = m.id; if (admin) { filAdmin = null; id = null; vide(); } afficherEquipe(); entete(); texte.focus(); }; zoneEquipe.append(b);
+    zoneEquipe.textContent = ""; zoneEquipe.append(el("div", "gc-titre", admin ? "Service informatique" : "Contacts"));
+    equipe.filter(m => m.id !== user.email).forEach(m => {
+      const b = el("button", "gc-personne" + (m.id === interlocuteur && !filAdmin ? " actif" : "")); b.type = "button"; b.title = m.nom + " · " + m.role; b.append(avatar(m.nom, m.id === "claude")); const t = el("div"); t.append(el("strong", "", m.nom), el("small", "", m.role)); b.append(t);
+      b.onclick = () => { interlocuteur = m.id; if (admin) { filAdmin = null; id = null; vide(); vueAdmin(); } afficherEquipe(); entete(); ouvrir(true); if (!petit()) texte.focus(); }; zoneEquipe.append(b);
     });
     entete();
   }
-  function entete() { const m = equipe.find(x => x.id === interlocuteur) || { nom: "Claude G.", role: "Service informatique" }; $("gc-nom").textContent = filAdmin ? "Conversation" : m.nom; $("gc-role").textContent = filAdmin ? "Vue du service informatique" : m.role; const a = $("gc-av"); a.className = "gc-av" + (m.id === "claude" ? "" : " or"); photo(a, m.nom); }
+  const petit = () => window.matchMedia("(max-width: 760px)").matches;
+  const gc = $("gc");
+  function ouvrir(oui) { gc.classList.toggle("ouvert", !!oui); }
+  $("gc-retour").onclick = () => ouvrir(false);
+  function entete() {
+    const m = equipe.find(x => x.id === interlocuteur) || { nom: "Claude G.", role: "Service informatique", id: "claude" };
+    const nom = filAdmin && filAdminInfo ? filAdminInfo.nom : m.nom;
+    $("gc-nom").textContent = nom; $("gc-role").textContent = filAdmin ? "Membre · vue du service informatique" : m.role;
+    const a = $("gc-av"); a.className = "gc-av" + (m.id === "claude" && !filAdmin ? "" : " or"); photo(a, nom, filAdmin && filAdminInfo ? filAdminInfo.photo : "");
+  }
 
   async function lire(forcer) {
     if (enCours) return; enCours = true;
@@ -104,12 +113,12 @@
   // Vue du service informatique : toutes les conversations dans la colonne de gauche ; réponse directe ; retour à l'assistant.
   async function vueAdmin() {
     if (!admin) return; let o; try { o = await post("admin/fils", {}); } catch { return; }
-    zoneAdmin.hidden = false; zoneAdmin.textContent = ""; zoneAdmin.append(el("div", "gc-titre", "Conversations"));
+    zoneAdmin.hidden = false; zoneAdmin.textContent = ""; zoneAdmin.append(el("div", "gc-titre", "Conversations des membres"));
     o.fils.forEach(f => {
-      const b = el("button", "gc-personne" + (f.id === filAdmin ? " actif" : "")); b.type = "button"; b.append(avatar(f.nom, false));
-      const t = el("div"); t.append(el("strong", "", f.nom), el("small", "", String(f.dernier || "").slice(0, 60))); b.append(t);
+      const b = el("button", "gc-personne" + (f.id === filAdmin ? " actif" : "")); b.type = "button"; b.title = f.nom + " (" + f.email + ")"; b.append(avatar(f.nom, false, f.photo));
+      const t = el("div"); t.append(el("strong", "", f.nom), el("small", "", String(f.dernier || "").replace(/\s+/g, " ").slice(0, 60))); b.append(t);
       if (f.statut === "escalade") b.append(el("span", "gc-pastille", "à traiter")); else if (f.statut === "humain") b.append(el("span", "gc-pastille", "en cours"));
-      b.onclick = () => { filAdmin = id = f.id; vide(); lire(true); vueAdmin(); entete(); }; zoneAdmin.append(b);
+      b.onclick = () => { filAdmin = id = f.id; filAdminInfo = f; vide(); lire(true); vueAdmin(); afficherEquipe(); entete(); ouvrir(true); }; zoneAdmin.append(b);
     });
     if (filAdmin) { const r = el("button", "gc-personne", "Rendre la main à Claude G."); r.type = "button"; r.onclick = async () => { await post("admin/rendre", { fil: filAdmin }); vueAdmin(); }; zoneAdmin.append(r); }
   }
