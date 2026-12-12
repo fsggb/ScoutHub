@@ -307,7 +307,7 @@
       btn(ICONES.imprimer, "Imprimer la fiche", () => window.print()), btn("✕", "Fermer la fiche", retour)));
     const carte = construireCarte(l);
     d.append(carte); d.hidden = false; $("rg-corps").classList.add("avec-detail");
-    carte.style.zoom = innerWidth < 760 ? (innerWidth / 760).toFixed(3) : "";   // téléphone : même fiche que sur ordinateur, simplement réduite
+    { const zp = innerWidth <= 820 ? 0.78 : 1, z = (innerWidth / zp) / 760; carte.style.zoom = z < 1 ? z.toFixed(3) : ""; }   // la page est déjà réduite à 0,78 sur téléphone   // téléphone : même fiche que sur ordinateur, simplement réduite
     try { fil(); } catch {}
     $("rg-table").querySelectorAll("tbody tr").forEach((t, k) => t.classList.toggle("sel", k === i));
     { const t = $("rg-table").tBodies[0].rows[i]; if (t && t.scrollIntoView) t.scrollIntoView({ block: "nearest" }); }
