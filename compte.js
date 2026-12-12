@@ -25,7 +25,8 @@
   document.querySelectorAll("#c-tabs button").forEach(b => { b.onclick = () => ouvrirP(b.dataset.p); });
   if (Hub.tabs(user).some(t => /chatgdb/i.test(t[2] || ""))) $("c-tab-chatgdb").hidden = false;
   ouvrirP(location.hash === "#mes-applications" || location.hash === "#applis" ? "applis" : location.hash === "#session" ? "session" : location.hash === "#chatgdb" && !$("c-tab-chatgdb").hidden ? "chatgdb" : "profil");
-  $("changer").onclick = () => Hub.logout();
+  { const n = Hub.noticePartage(Hub.user || Hub.cachedUser()); const m = $("main"); if (n && m) m.prepend(n); }
+  $("changer").onclick = () => Hub.logout(true);
   const DROITS = { adherent: "Consulter les outils ouverts aux membres et la documentation de votre profil.", parent: "Consulter les outils ouverts aux membres et la documentation de votre profil.",
     chef_unite: "Consulter les inscriptions de votre unité, imprimer les fiches, utiliser les outils des chefs et la documentation.", chef_groupe: "Consulter les inscriptions de tout votre groupe et de ses unités, imprimer les fiches, utiliser les outils des chefs.",
     equipe_nationale: "Consulter la documentation et les outils de l’équipe nationale, en plus des droits des chefs.", admin: "Tout : comptes, outils, textes, données, simulation d’un autre profil." };

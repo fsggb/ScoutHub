@@ -130,3 +130,10 @@ button.rg-doc{border:0;background:transparent;font:inherit;cursor:pointer;paddin
 @keyframes rg-glisse{from{transform:translateX(calc(100% + 24px));opacity:.35}to{transform:none;opacity:1}}
 @keyframes rg-entre{from{transform:translateX(28px);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.rg-corps.avec-detail .rg-liste,.rg-corps.avec-detail .rg-detail{animation:none!important}}
+
+/* Fiche : pastilles oui/non, âge, pièces sur une seule ligne, noms de groupe sur une ligne */
+.rg-badge{display:inline-flex;align-items:center;gap:5px}.rg-badge.non{background:#f6e3e1;color:#6b1a12}.rg-badge.ok svg{color:#1a7a3a}.rg-badge.non svg{color:#b42318}
+.rg-age{color:#6a6c79}.rg-champs a{color:#000761}
+.rg-docs{flex-wrap:nowrap!important}
+.rg-fx-lib,.rg-lib{white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal!important}
+.rg-fx-n,.rg-cnt,.rg-tag{flex:none}

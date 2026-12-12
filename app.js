@@ -75,6 +75,7 @@
           } catch (e) { say($("auth-status"), e.message, true); }
         }
       });
+      if (new URLSearchParams(location.search).has("choisir")) { try { google.accounts.id.disableAutoSelect(); google.accounts.id.prompt(); } catch {} }   // « Changer de compte » : le choix du compte Google s'ouvre tout de suite
       $("g-block").hidden = false;      // affiché d'abord : la largeur disponible devient mesurable (téléphone)
       google.accounts.id.renderButton($("g-btn"), { theme: "outline", size: "large", shape: "pill", text: "continue_with", locale: "fr", width: Math.max(200, Math.min(340, $("auth-form").clientWidth || 340)) });
     };
@@ -100,6 +101,7 @@
     Hub.renderBar(Hub.user, "Accueil"); Hub.renderTabs("accueil", Hub.user);
     // showHome() n'est appelée qu'une fois connecté (showAuth() sinon) : Hub.user existe toujours ici.
     $("hello").textContent = "Bonjour, " + Hub.prenom(Hub.user);
+    { const n = Hub.noticePartage(Hub.user); if (n && !document.querySelector(".notice-partage")) $("hello").after(n); }
     // Les boutons de l'accueil suivent la barre d'onglets : on n'affiche que ce qui concerne la personne.
     const permis = new Set(Hub.tabs(Hub.user).map(t => t[2]));
     document.querySelectorAll("#home a.dash-card").forEach(a => { if (!permis.has(a.getAttribute("href"))) a.remove(); });
