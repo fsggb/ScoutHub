@@ -598,3 +598,4 @@ body:has(#dr-filtre) .home-head{margin-top:12px;margin-bottom:8px}body:has(#dr-f
   .gc-tete{padding:8px 10px;gap:8px}
   .gc-form{padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
 }
+.aide-pleine .gc{grid-template-rows:minmax(0,1fr)}.aide-pleine .gc-main,.aide-pleine .gc-side{min-height:0}.aide-pleine .gc-fil{min-height:0}
