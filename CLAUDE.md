@@ -44,7 +44,7 @@ Les sessions cloud repartent d'un conteneur neuf : ces outils disparaissent et s
 - Un contrôle de sécurité bloque les suppressions massives en base et les partages de fichiers Drive : demander à l'utilisateur.
 
 ## Cloudflare : déploiement et un Worker par outil
-- Fusionner sur `main` déclenche le déploiement par **Cloudflare** (Workers Builds) : auth `cloudflare/auth`, donnees `cloudflare/donnees`, scouthub `cloudflare`,
+- Fusionner sur `main` déclenche le déploiement par **Cloudflare** (Workers Builds ; un build qui échoue laisse l'ancienne version en ligne : après une fusion, contrôler `GET /accounts/<id>/builds/workers/<tag>/builds`) : auth `cloudflare/auth`, donnees `cloudflare/donnees`, scouthub `cloudflare`,
   intranet `cloudflare/intranet` (build `node construire.mjs`), chatgdb (dépôt ChatGDB, build `sh scripts/construire-worker.sh`).
   `.github/workflows/cloudflare.yml` n'est qu'un secours manuel.
 - **Builds ciblés (30/11/2026)** : chaque Worker ne se reconstruit que si ses fichiers changent (« Build watch paths », réglés par l'API Builds avec le jeton `scouthub-wrangler-cli-2026-11`) :
@@ -54,4 +54,4 @@ Les sessions cloud repartent d'un conteneur neuf : ces outils disparaissent et s
 - Un Worker par outil : l'intranet sert `/ChatGDB/*` via la liaison `CHATGDB`. Ajouter un outil = table `OUTILS` dans `cloudflare/intranet/src/index.js`
   + liaison dans `cloudflare/intranet/wrangler.jsonc` (le Worker de l'outil doit exister avant).
 - Accès chef : feuille « Groupes et unités » (synchronisation à 23 h UTC, vérification à l'arrivée, ou Administration > Données > Tout synchroniser).
-- Avant de fusionner : `node scripts/verifier-routes.mjs` (chaque adresse appelée par `common.js` doit exister dans `cloudflare/src/auth.js` : une route avait disparu lors d'une réécriture).
+- Avant de fusionner : `node scripts/verifier-syntaxe.mjs` (syntaxe en mode module, comme Cloudflare ; `node --check x.js` seul donne de faux « OK » : un accent grave non échappé dans un texte avait bloqué le Worker `scouthub` du 10 au 12/12/2026 sans alerte) et `node scripts/verifier-routes.mjs` (chaque adresse appelée par `common.js` doit exister dans `cloudflare/src/auth.js` : une route avait disparu lors d'une réécriture).
