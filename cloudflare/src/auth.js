@@ -268,7 +268,7 @@ const jetonGmail = env => jetonGoogle(env, "https://www.googleapis.com/auth/gmai
 const PLAGE_OUTILS = "Outils!A2:K300", PLAGE_SECTIONS = "Sections!A2:C100", PLAGE_TEXTES = "Textes!A2:B2000";
 const CLASSEUR_PAR_DEFAUT = "1a5kRDIxKSzTQe41KtVgSlgzVB6oj9aPEYYxvy7Z7Qxs";   // classeur « intranet » (var CLASSEUR_ID)
 const memoFeuilles = new Map();
-async function lireFeuille(env, sub, plage) {
+export async function lireFeuille(env, sub, plage) {
   // Cache court : mémoire de l'isolat 60 s, puis cache Cloudflare 3 min (données de configuration, pas de données de personnes).
   const m = memoFeuilles.get(plage); if (m && m.exp > Date.now()) return m.v;
   const cle = new Request("https://feuille.interne/" + encodeURIComponent((env.CLASSEUR_ID || CLASSEUR_PAR_DEFAUT) + "|" + plage));
