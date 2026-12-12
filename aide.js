@@ -48,11 +48,30 @@
     else fil.append(p);   // reste en bas du fil
   }
   function vide() { fil.textContent = ""; dernier = 0; dernierJour = ""; dernierBulle = null; }
+  // Fiche de contact (membre) : petite fenêtre avec l'adresse mail de la personne ; pour Claude G., l'adresse du service informatique.
+  function ficheContact(m) {
+    let d = $("gc-contact"); if (!d) { d = el("dialog", "gc-contact"); d.id = "gc-contact"; document.body.append(d); d.addEventListener("click", e => { if (e.target === d) d.close(); }); }
+    d.textContent = "";
+    const ph = avatar(m.nom, m.id === "claude", m.photo); ph.classList.add("grand");
+    const copier = el("button", "gc-c-btn", "Copier l’adresse"); copier.type = "button";
+    copier.onclick = async () => { try { await navigator.clipboard.writeText(m.mail); copier.textContent = "Adresse copiée ✓"; } catch { copier.textContent = m.mail; } };
+    const ecrire = el("a", "gc-c-btn primaire", "Écrire un mail"); ecrire.href = "mailto:" + m.mail + "?subject=" + encodeURIComponent("Aide ScoutHub");
+    const fermer = el("button", "gc-c-x", "×"); fermer.type = "button"; fermer.setAttribute("aria-label", "Fermer"); fermer.onclick = () => d.close();
+    d.append(fermer, ph, el("strong", "gc-c-nom", m.nom), el("span", "gc-c-role", m.role), el("a", "gc-c-mail", m.mail), el("div", "gc-c-actions", ecrire, copier));
+    d.lastChild.previousSibling.href = "mailto:" + m.mail; d.showModal();
+  }
   function afficherEquipe() {
-    zoneEquipe.textContent = ""; zoneEquipe.append(el("div", "gc-titre", admin ? "Service informatique" : "Contacts"));
-    equipe.filter(m => m.id !== user.email).forEach(m => {
-      const b = el("button", "gc-personne" + (m.id === interlocuteur && !filAdmin ? " actif" : "")); b.type = "button"; b.title = m.nom + " · " + m.role; b.append(avatar(m.nom, m.id === "claude")); const t = el("div"); t.append(el("strong", "", m.nom), el("small", "", m.role)); b.append(t);
-      b.onclick = () => { interlocuteur = m.id; if (admin) { filAdmin = null; id = null; vide(); vueAdmin(); } afficherEquipe(); entete(); ouvrir(true); if (!petit()) texte.focus(); }; zoneEquipe.append(b);
+    zoneEquipe.textContent = "";
+    if (admin) { zoneEquipe.hidden = true; entete(); return; }   // le service informatique n'a pas besoin de la liste des contacts : il a les conversations
+    zoneEquipe.hidden = false;
+    zoneEquipe.append(el("div", "gc-titre", "Discussion"));
+    const moi = equipe.find(x => x.id === "claude") || { nom: "Claude G.", photo: "assets/claude-g.jpg" };
+    const d = el("button", "gc-personne actif"); d.type = "button"; d.title = "Ma discussion avec le service informatique";
+    const t0 = el("div"); t0.append(el("strong", "", "Service informatique"), el("small", "", "Votre discussion")); d.append(avatar(moi.nom, true, moi.photo), t0); d.onclick = () => { ouvrir(true); if (!petit()) texte.focus(); }; zoneEquipe.append(d);
+    zoneEquipe.append(el("div", "gc-titre", "Équipe du service informatique"));
+    equipe.forEach(m => {
+      const b = el("button", "gc-personne"); b.type = "button"; b.title = m.nom + " — voir l’adresse mail"; b.append(avatar(m.nom, m.id === "claude", m.photo)); const t = el("div"); t.append(el("strong", "", m.nom), el("small", "", m.role)); b.append(t);
+      b.onclick = () => ficheContact(m); zoneEquipe.append(b);
     });
     entete();
   }
@@ -64,7 +83,7 @@
     const m = equipe.find(x => x.id === interlocuteur) || { nom: "Claude G.", role: "Service informatique", id: "claude" };
     const nom = filAdmin && filAdminInfo ? filAdminInfo.nom : m.nom;
     $("gc-nom").textContent = nom; $("gc-role").textContent = filAdmin ? "Membre · vue du service informatique" : m.role;
-    const a = $("gc-av"); a.className = "gc-av" + (m.id === "claude" && !filAdmin ? "" : " or"); photo(a, nom, filAdmin && filAdminInfo ? filAdminInfo.photo : "");
+    form.hidden = admin && !filAdmin; const a = $("gc-av"); a.className = "gc-av" + (m.id === "claude" && !filAdmin ? "" : " or"); photo(a, nom, filAdmin && filAdminInfo ? filAdminInfo.photo : "");
   }
 
   async function lire(forcer) {
@@ -78,7 +97,7 @@
       points(o.ecrit);
       if (o.messages.length && (proche || forcer)) bas();
       const vu = fil.querySelector(".gc-vide");
-      if (!dernier && !vu) fil.append(Object.assign(el("div", "gc-vide", "Bonjour ! Décrivez votre difficulté : quelle application, que s’est-il passé. Vous pouvez joindre une capture d’écran."), {}));
+      if (!dernier && !vu) fil.append(Object.assign(el("div", "gc-vide", (admin && !filAdmin ? "Choisissez une conversation dans la colonne de gauche." : "Bonjour ! Décrivez votre difficulté : quelle application, que s’est-il passé. Vous pouvez joindre une capture d’écran.")), {}));
       else if (dernier && vu) vu.remove();
     } catch { /* hors ligne : nouvel essai au prochain passage */ } finally { enCours = false; }
   }
@@ -124,5 +143,6 @@
   }
   if (admin) { vueAdmin(); setInterval(() => { if (!document.hidden) vueAdmin(); }, 20000); }
   await lire(true);
+  if (!admin) ouvrir(true);   // un membre arrive directement dans sa discussion (téléphone compris)
   setInterval(() => { if (!document.hidden) lire(false); }, 2500);   // 2,5 s quand la page est visible, arrêt quand elle est cachée
 })();
