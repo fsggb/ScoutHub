@@ -574,12 +574,12 @@ body:has(#dr-filtre) .home-head{margin-top:12px;margin-bottom:8px}body:has(#dr-f
 .gc-envoi{background:var(--navy);color:#fff}.gc-envoi:hover{background:var(--navy-soft)}.gc-envoi:disabled{opacity:.5}
 .gc-pj{display:flex;gap:8px;align-items:center;padding:6px 16px 0}.gc-pj img{height:54px;border-radius:8px}.gc-pj button{border:0;background:#eef0f8;border-radius:50%;width:24px;height:24px;cursor:pointer}
 .gc-info{margin:0;padding:0 16px 10px;font-size:11.5px;color:#7a7d90}
-@media (max-width:760px){.gc{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:calc(100vh - 150px);border-radius:12px}.gc-side{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid #e8eaf4}.gc-side-tete,.gc-equipe .gc-titre,.gc-admin .gc-titre{display:none}.gc-equipe{display:flex}.gc-admin{display:flex;border:0;margin:0;padding:0}.gc-personne{flex:none;margin:6px 2px}.gc-personne small{display:none}.gc-corps{max-width:86%}}
 .gc,.gc button,.gc textarea{font-family:Roboto,"Segoe UI",system-ui,-apple-system,Arial,sans-serif}
 
 /* Page Aide : plein écran comme WhatsApp (ordinateur : liste à gauche + discussion ; téléphone : liste puis discussion) */
-.shell.aide-pleine{width:100%;max-width:none;margin:0;padding:0;height:calc(100dvh - 92px);overflow:hidden}
-.aide-pleine .gc{height:100%;min-height:0;margin:0;border:0;border-radius:0;box-shadow:none;grid-template-columns:clamp(250px,26vw,340px) 1fr}
+.shell.aide-pleine{width:100%;max-width:none;margin:0;padding-bottom:0!important;overflow:hidden}
+@media (min-width:880px){.aide-pleine .gc{height:calc(100dvh - 104px)!important}body:has(.rail) main.aide-pleine{padding-left:58px}body:has(.rail.etendu) main.aide-pleine{padding-left:248px}}
+.aide-pleine .gc{height:calc(100dvh - 68px)!important;min-height:0;margin:0;border:0;border-radius:0;box-shadow:none;grid-template-columns:clamp(250px,26vw,340px) 1fr}
 .aide-pleine .gc-side{overflow-y:auto;scrollbar-width:none}.aide-pleine .gc-side::-webkit-scrollbar{display:none}
 .gc-side-tete{font-size:20px;font-weight:600;padding:14px 18px 6px}
 .gc-personne{width:calc(100% - 16px);min-width:0;border-radius:12px;padding:8px 12px}
@@ -590,7 +590,6 @@ body:has(#dr-filtre) .home-head{margin-top:12px;margin-bottom:8px}body:has(#dr-f
 .gc-retour:hover{background:#eef0f8}
 .gc-info{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;padding:4px 14px 8px}.gc-info a{color:var(--navy)}
 @media (max-width:760px){
-  .shell.aide-pleine{height:calc(100dvh - 92px)}
   .aide-pleine .gc{grid-template-columns:1fr}
   .aide-pleine .gc-side{display:flex}.aide-pleine .gc-main{display:none}
   .aide-pleine .gc.ouvert .gc-side{display:none}.aide-pleine .gc.ouvert .gc-main{display:flex}
