@@ -182,6 +182,7 @@
       partage: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 12.75c1.63 0 3.07.39 4.24.9 1.08.48 1.76 1.56 1.76 2.73V18H6v-1.61c0-1.18.68-2.26 1.76-2.73 1.17-.52 2.61-.91 4.24-.91zM4 13c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm1.13 1.1c-.37-.06-.74-.1-1.13-.1-.99 0-1.93.21-2.78.58A2.01 2.01 0 0 0 0 16.43V18h4.5v-1.61c0-.83.23-1.61.63-2.29zM20 13c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm4 3.43c0-.81-.48-1.53-1.22-1.85A6.95 6.95 0 0 0 20 14c-.39 0-.76.04-1.13.1.4.68.63 1.46.63 2.29V18H24v-1.57zM12 6c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3z"/></svg>',
       crayon: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
       gaufre: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">'+[5,12,19].flatMap(y=>[5,12,19].map(x=>'<circle cx="'+x+'" cy="'+y+'" r="1.8"/>')).join('')+'</svg>',
+      aide: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92A3.5 3.5 0 0 0 13 15h-2v-.5c0-1 .4-1.9 1.17-2.59l1.24-1.26A1.99 1.99 0 0 0 14 9a2 2 0 0 0-4 0H8a4 4 0 0 1 8 0c0 .88-.36 1.68-.93 2.25z"/></svg>',
       deconnexion: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>'
     },
 
@@ -189,6 +190,7 @@
     // puis Mon compte/Réglages/Administration/Déconnexion — reprend la structure « ACCES CHEFS » de l'ancien intranet.
     navItems(user) {
       const items = Hub.tabs(user).map(([id, label, href]) => ({ id, label, href, icon: Hub.ICONS[id] }));
+      items.push({ id: "aide", label: "Aide", href: "aide.html", icon: Hub.ICONS.aide });
       items.push({ id: "compte", label: "Mon compte", href: "compte.html", icon: Hub.ICONS.compte });
       if (user.role === "admin") items.push({ id: "administration", label: "Administration", href: "admin.html", icon: Hub.ICONS.administration });
       items.push({ id: "deconnexion", label: "Se déconnecter", onClick: () => Hub.logout(), icon: Hub.ICONS.deconnexion });
@@ -396,7 +398,7 @@
       Hub.placerRecherche();
     },
     filParDefaut(actif) {
-      const NOMS = { accueil: "Accueil", documentation: "Documentation", inscriptions: "Inscriptions", outils: "Outils", compte: "Mon compte", chatgdb: "ChatGDB", partage: "Partage aux assistants", administration: "Administration", aide: "Aide" };
+      const NOMS = { aide: "Aide", accueil: "Accueil", documentation: "Documentation", inscriptions: "Inscriptions", outils: "Outils", compte: "Mon compte", chatgdb: "ChatGDB", partage: "Partage aux assistants", administration: "Administration", aide: "Aide" };
       const nom = NOMS[actif] || document.title.replace(/\s*·.*$/, "") || "Intranet";
       return actif === "accueil" ? [{ label: "Accueil" }] : [{ label: "Accueil", href: ROOT.href + "index.html" }, { label: nom }];
     },
@@ -486,18 +488,7 @@
     renderTabs(actif, user) {
       Hub._actif = actif;
       Hub.renderFil(Hub.filParDefaut(actif));   // fil d'Ariane de la page (les pages à niveaux multiples le remplacent ensuite)
-      document.querySelectorAll(".bottom-tabs").forEach(n => n.remove());
-      const nav = document.createElement("nav");
-      nav.className = "bottom-tabs"; nav.setAttribute("aria-label", "Sections de ScoutHub");
-      const onglets = Hub.tabs(user); nav.style.gridTemplateColumns = "repeat(" + onglets.length + ",1fr)";
-      onglets.forEach(([id, label, href]) => {
-        const a = document.createElement("a"); a.className = "bottom-tab" + (id === actif ? " actif" : ""); a.href = href;
-        a.innerHTML = Hub.ICONS[id] + "<span>" + label + "</span>";
-        if (id === actif) a.setAttribute("aria-current", "page");
-        nav.append(a);
-      });
-      document.body.append(nav);
-      Hub.masquageBarreBas(nav);
+      document.querySelectorAll(".bottom-tabs").forEach(n => n.remove());   // plus de barre du bas : les entrées sont dans le panneau latéral (tiroir ☰)
       Hub.renderRail(user, actif);
     }
   };

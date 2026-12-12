@@ -393,6 +393,45 @@ const gestionnaire = {
       let colonnes = []; try { colonnes = JSON.parse(f && f.entetes || "[]"); } catch {}
       return json(200, { ok: true, feuille: nom, titre: conf.titre, annee: !!conf.annee, vue: conf.vue, colonnes, arbre: results });
     }
+    // Documents d'une inscription (fiche sanitaire, bulletin, 4 volets, autorisation photo) : la feuille contient leur chemin dans le Drive
+    // (INSCRIPTIONS_ADHERENT_GDB/année/groupe/unité/nom). Le fichier n'est servi que si la ligne est DANS LA PORTÉE de la personne (même filtre SQL
+    // que la lecture), jamais d'après un chemin envoyé par le navigateur. Lecture seule (drive.readonly), PDF ou image, jamais mis en cache.
+    if (url.pathname === "/donnees/document") {
+      const rang = parseInt(r.rang, 10), col = String(r.colonne || "");
+      if (!(rang > 0) || !/^(fiche sanitaire|bulletin|4 volets|autorisation des photos|autorisation photo|fiche encadrement)$/i.test(col)) return erreur(400, "Document inconnu.");
+      const lu = await env.DB.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM journal WHERE email = ?1 AND action = 'document' AND ts > ?2").bind(reel, Date.now() - 3600000).first();
+      if (lu.n >= 300) return erreur(429, "Beaucoup de documents ouverts en peu de temps : réessayez dans un moment.");
+      let where = " WHERE feuille = ?1 AND rang = ?2", binds = [nom, rang];
+      if (p.acces === "groupe") { where += " AND gk = ?3"; binds.push(p.gk); } else if (p.acces === "unite") { where += " AND gk = ?3 AND uk = ?4"; binds.push(p.gk, p.uk); }
+      const l = await env.DB.prepare("SELECT rang, clair, secret, kid FROM lignes" + where).bind(...binds).first();
+      if (!l) { await journaliser(env, reel, "refus", nom, 0, comme); return erreur(403, "Ces données ne vous concernent pas."); }
+      const ligne = { ...JSON.parse(l.clair), ...JSON.parse(await dechiffrer(env, l.secret, l.kid, nom + "|" + l.rang)) };
+      const cleCol = Object.keys(ligne).find(k => k.toLowerCase() === col.toLowerCase()), chemin = String(cleCol ? ligne[cleCol] : "").trim();
+      const segs = chemin.split("/").map(x => x.trim()).filter(Boolean);
+      if (segs.length < 3 || segs.length > 8 || segs[0] !== "INSCRIPTIONS_ADHERENT_GDB" || segs.some(x => x === "." || x === ".." || !/^[^\\<>"|?*\u0000-\u001f]{1,200}$/.test(x))) return erreur(404, "Ce document n'est pas disponible.");
+      const echap = t => String(t).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+      try {
+        const jeton = await jetonGoogle(env, "https://www.googleapis.com/auth/drive.readonly", "");
+        const liste = async q => { const x = await fetch("https://www.googleapis.com/drive/v3/files?pageSize=10&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=files(id,name,mimeType,size)&q=" + encodeURIComponent(q), { headers: { authorization: "Bearer " + jeton } }); if (!x.ok) throw new Error("Drive " + x.status); return (await x.json()).files || []; };
+        let parent = (await liste("name = 'INSCRIPTIONS_ADHERENT_GDB' and mimeType = 'application/vnd.google-apps.folder' and trashed = false"))[0];
+        if (!parent) return erreur(404, "Dossier des inscriptions introuvable dans le Drive.");
+        parent = parent.id;
+        for (const seg of segs.slice(1, -1)) {
+          const d = (await liste("'" + echap(parent) + "' in parents and name = '" + echap(seg) + "' and mimeType = 'application/vnd.google-apps.folder' and trashed = false"))[0];
+          if (!d) return erreur(404, "Document introuvable dans le Drive.");
+          parent = d.id;
+        }
+        const dernier = segs[segs.length - 1], trouves = (await liste("'" + echap(parent) + "' in parents and name contains '" + echap(dernier) + "' and mimeType != 'application/vnd.google-apps.folder' and trashed = false"));
+        const f = trouves.find(x => x.name === dernier) || trouves.find(x => x.name.startsWith(dernier + ".")) || trouves[0];
+        if (!f || (+f.size || 0) > 30e6) return erreur(404, "Document introuvable dans le Drive.");
+        const natif = /^application\/vnd\.google-apps\./.test(f.mimeType);
+        const rep = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(f.id) + (natif ? "/export?mimeType=application%2Fpdf" : "?alt=media&supportsAllDrives=true"), { headers: { authorization: "Bearer " + jeton } });
+        if (!rep.ok) return erreur(404, "Document introuvable dans le Drive.");
+        let type = natif ? "application/pdf" : f.mimeType; if (!/^(application\/pdf|image\/(jpeg|png|webp|gif))$/.test(type)) type = "application/octet-stream";
+        await journaliser(env, reel, "document", nom, 1, comme);
+        return new Response(rep.body, { status: 200, headers: { ...entetes, "content-type": type, "content-disposition": "inline; filename=\"document" + (type === "application/pdf" ? ".pdf" : "") + "\"", "cache-control": "private, no-store", "x-content-type-options": "nosniff", "content-security-policy": "sandbox", "access-control-expose-headers": "content-type" } });
+      } catch { return erreur(502, "Drive momentanément indisponible."); }
+    }
     if (url.pathname === "/donnees/lire") {
       const debut = Math.max(0, parseInt(r.debut, 10) || 0), limite = Math.min(PAGE, Math.max(1, parseInt(r.limite, 10) || PAGE));
       const an = typeof r.an === "string" ? r.an.slice(0, 20) : "", gk = cle(r.gk), uk = cle(r.uk), q = typeof r.q === "string" ? r.q.trim().toLowerCase().slice(0, 60) : "";
