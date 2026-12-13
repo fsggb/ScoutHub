@@ -170,6 +170,9 @@ async function miniature(env, jetonMini, ctx, taille) {
 // Petite vignette du logo de la fédération dans un coin de chaque application servie par l'intranet (clic = retour au portail).
 const VIGNETTE = '<a id="fsggb-vignette" href="/index.html" title="Retour à ScoutHub" aria-label="Retour à ScoutHub" style="all:initial;position:fixed;left:10px;bottom:10px;z-index:2147483000;width:30px;height:30px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,7,97,.35);display:grid;place-items:center;cursor:pointer;opacity:.88"><img src="/assets/fsggb.png" alt="" style="width:22px;height:22px;object-fit:contain;display:block"></a><script>if(top!==self){var v=document.getElementById("fsggb-vignette");if(v)v.remove()}</script>';
 function avecVignette(rep) {
+  return rep;   // plus de pastille : les outils s'affichent exactement comme dans leur dépôt
+}
+function avecVignetteAncienne(rep) {
   if (!/text\/html/i.test(rep.headers.get("content-type") || "")) return rep;
   return new HTMLRewriter().on("body", { element(e) { e.append(VIGNETTE, { html: true }); } }).transform(rep);
 }
