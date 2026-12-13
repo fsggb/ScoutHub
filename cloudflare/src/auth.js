@@ -929,14 +929,14 @@ export async function authRoute(req, env, url, json, erreur) {
         const mails = [[iM, "officielle"], [iP, "personnelle"], [iA, "ancienne"]].map(([k, t]) => [k >= 0 ? mailOk(String(l[k] || "").trim().toLowerCase()) : "", t]).filter(x => x[0]);
         if (!g || !u || !mails.length) continue;
         const chefGroupe = /:\s*groupe$/i.test(u), roleFeuille = chefGroupe ? "chef_groupe" : "chef_unite";
-        const personne = { nom: [iPr >= 0 ? l[iPr] : "", iN >= 0 ? l[iN] : ""].map(x => String(x || "").trim()).filter(Boolean).join(" "), role: roleFeuille, mails: mails.map(([a, t]) => ({ a, t, connu: users.has(a) })), partages: [] };
+        const personne = { nom: [iPr >= 0 ? l[iPr] : "", iN >= 0 ? l[iN] : ""].map(x => String(x || "").trim()).filter(Boolean).join(" "), role: roleFeuille, groupe: g, unite: u, mails: mails.map(([a, t]) => ({ a, t, connu: users.has(a) })), partages: [] };
         for (const m of mails) { dansFeuille.add(m[0]); parMail.set(m[0], personne); const us = users.get(m[0]); if (us && ROLES.indexOf(normRole(us.role)) > ROLES.indexOf(personne.role)) personne.role = normRole(us.role); }
         if (!groupes.has(g)) groupes.set(g, new Map()); const gu = groupes.get(g); if (!gu.has(u)) gu.set(u, []); gu.get(u).push(personne);
       }
       const hors = new Map();
       for (const x of ass) {
         if (x.expire && x.expire < Date.now()) continue;
-        const parent = [...parMail.values()].find(e => !e.assistant && e.groupe === x.groupe && e.unite === x.unite && ["chef_unite", "chef_groupe", "equipe_nationale"].includes(normRole(e.role))), part = { a: x.mail, nom: (x.prenom + " " + x.nom).trim(), expire: x.expire, connu: users.has(x.mail) };
+        const nm = t => String(t || "").trim().replace(/\s+/g, " ").toLowerCase(), parent = [...new Set(parMail.values())].find(e => nm(e.groupe) === nm(x.groupe) && nm(e.unite) === nm(x.unite) && ["chef_unite", "chef_groupe", "equipe_nationale"].includes(normRole(e.role))), part = { a: x.mail, nom: (x.prenom + " " + x.nom).trim(), expire: x.expire, connu: users.has(x.mail) };
         if (parent) parent.partages.push(part); else hors.set(x.mail, { nom: part.nom, role: x.role || "chef_unite", mails: [{ a: x.mail, t: "partagée par " + (x.unite || x.groupe || "l'équipe nationale"), connu: part.connu }], partages: [] });
       }
       for (const [e, u] of users) if (!dansFeuille.has(e) && !hors.has(e) && ROLES.indexOf(normRole(u.role)) > 0 && !ass.some(x => x.mail === e)) hors.set(e, { nom: u.name || "", role: normRole(u.role), mails: [{ a: e, t: "compte", connu: true }], partages: [] });
