@@ -105,7 +105,7 @@
   }
   function initStats() {
     const bar = $("ac-stats"); bar.textContent = ""; const par = {}; personnesFede.forEach(p => { par[p.role] = (par[p.role] || 0) + 1; });
-    const partages = personnesFede.reduce((t, p) => t + p.partages.length, 0), ouverts = personnesFede.filter(p => p.mails.some(m => m.connu)).length;
+    const partages = personnesFede.reduce((t, p) => t + p.partages.length + (p.mails.some(m => /^partagée par/.test(m.t || "")) ? 1 : 0), 0), ouverts = personnesFede.filter(p => p.mails.some(m => m.connu)).length;
     [["Personnes", personnesFede.length], ["Connectées", ouverts], ["Accès partagés", partages], ...Hub.ROLE_ORDER.slice().reverse().filter(r => par[r]).map(r => [Hub.ROLE_LABELS[r], par[r]])].forEach(([k, v]) => bar.append(el("div", { className: "stat" }, el("b", { textContent: v }), el("span", { textContent: k }))));
     $("ac-filtre").oninput = acces;
   }
