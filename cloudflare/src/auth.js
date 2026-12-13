@@ -823,7 +823,8 @@ export async function authRoute(req, env, url, json, erreur) {
       const roleDonne = role === "admin" ? "equipe_nationale" : role;
       const gv = u && u.groupe_id ? await env.DB.prepare("SELECT nom FROM groupes WHERE id = ?1").bind(u.groupe_id).first() : null, uv = u && u.unite_id ? await env.DB.prepare("SELECT nom FROM unites WHERE id = ?1").bind(u.unite_id).first() : null;
       const gnom = role === "admin" ? "" : gv ? gv.nom : "", unom = role === "admin" ? "" : uv ? uv.nom : "";
-      const sontLesMiens = x => x.groupe === gnom && x.unite === unom;   // même groupe et même unité que moi (colonnes B et C)   // l'administrateur partage un accès « équipe nationale » (toutes les données, sans les droits d'administration)
+      const norm = t => String(t || "").trim().replace(/\s+/g, " ").toLowerCase();
+      const sontLesMiens = x => role === "admin" || (norm(x.groupe) === norm(gnom) && norm(x.unite) === norm(unom));   // administrateur : toutes les lignes ; sinon même groupe et même unité que moi (B et C)   // même groupe et même unité que moi (colonnes B et C)   // l'administrateur partage un accès « équipe nationale » (toutes les données, sans les droits d'administration)
       if (url.pathname === "/auth/assistants") {
         const rows = (await lignesAssistants(env).catch(() => [])).filter(sontLesMiens);
         return json(200, { ok: true, peut: peutPartager, role, motif: peutPartager ? "" : (role === "admin" ? "Les droits d'administrateur ne se partagent pas." : h && h.source === "partage" ? "Un accès partagé ne peut pas être repartagé." : "Votre profil n'a pas d'accès à partager."), assistants: rows.map(x => ({ mail: x.mail, nom: x.nom, prenom: x.prenom, expire: x.expire, termine: !!x.expire && x.expire < Date.now(), date: x.date })) });
@@ -834,7 +835,7 @@ export async function authRoute(req, env, url, json, erreur) {
       if (url.pathname === "/auth/assistants/ajouter") {
         if (mail === reel) throw new Erreur("C'est déjà votre adresse.");
         if (rows.length >= 20) throw new Erreur("20 personnes au plus.");
-        if (rows.some(x => x.mail === mail)) throw new Erreur("Cette adresse est déjà dans votre liste (retirez-la d'abord pour changer la date).");
+        if (rows.some(x => x.mail === mail && (role !== "admin" || (!x.groupe && !x.unite)))) throw new Erreur("Cette adresse est déjà dans votre liste (retirez-la d'abord pour changer la date).");
         let fin = null; if (r.expire) { fin = dateFin(String(r.expire)); if (!fin || fin < Date.now() || fin > Date.now() + 400 * 86400000) throw new Erreur("Date de fin invalide (dans le futur, un an au plus)."); }
                 try { await ajouterFeuille(env, "'Partage aux assistants'!A:G", [new Date().toLocaleDateString("fr-FR"), gnom, unom, mail, String(r.nom || "").trim().slice(0, 60), String(r.prenom || "").trim().slice(0, 60), fin ? fr(fin) : ""], [PLAGE_ASSISTANTS]); }
         catch (e) { if (e instanceof Erreur && e.message === "LECTURE_SEULE") throw new Erreur("Le serveur ne peut pas écrire dans la feuille : elle doit être partagée avec lui en « Éditeur »."); throw e; }
