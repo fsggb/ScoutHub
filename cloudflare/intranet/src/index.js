@@ -14,7 +14,7 @@ import { jetonGoogle } from "../../src/auth.js";
 
 // Outils servis par un Worker dédié : préfixe d'adresse → nom de la liaison de service (wrangler.jsonc).
 // Outils servis par leur propre Worker (liaison de service). Tant que la liaison n'existe pas (Worker pas encore créé), l'ancien chemin (relais) reste utilisé.
-const PAGES = { CathIA: "https://soleadworks.pages.dev", ScoutMap: "https://scoutmap-bmg.pages.dev" };   // outils = simples sites statiques déployés par Cloudflare Pages depuis leur dépôt (aucun Worker)
+const PAGES = { CathIA: "https://soleadworks.pages.dev", ScoutMap: "https://scoutmaps.pages.dev" };   // outils = simples sites statiques déployés par Cloudflare Pages depuis leur dépôt (aucun Worker)
 const OUTILS = { ChatGDB: "CHATGDB", ScoutDraft: "SCOUTDRAFT", ScoutCAD: "SCOUTCAD" };
 const SANS_VIGNETTE = new Set(["ChatGDB", "ScoutMap"]);
 const VERSION = "1.0.0", COOKIE = "sh_session", PROD = "https://fsggb.github.io/ScoutHub/";
