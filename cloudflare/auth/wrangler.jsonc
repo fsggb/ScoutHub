@@ -13,7 +13,7 @@
   ],
   "vars": {
     // Origines de navigateur autorisées à appeler l'API (portail et sites de la fédération)
-    "ORIGINES": "https://fsggb.github.io,https://intranet.fsggb.workers.dev",
+    "ORIGINES": "https://fsggb.github.io,https://intranet.fsggb.workers.dev,https://scoutmaps.pages.dev,https://soleadworks.pages.dev",
     "APPS_ORIGINES": "",   // sites extérieurs branchés sur la connexion unifiée (origines complètes, séparées par des virgules) : voir docs/connexion-unifiee.md
     // Applications qui peuvent recevoir un code d'échange (paramètre « aud ») : une valeur par application, à
     // ajouter ici (et redéployer) pour brancher une nouvelle application. Les Apps Script prendront un nom court
